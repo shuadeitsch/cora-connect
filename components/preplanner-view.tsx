@@ -1,5 +1,6 @@
 "use client";
 
+import { isDeferred } from "@/lib/defer";
 import { CallButton } from "@/components/call-provider";
 import { CallsPanel } from "@/components/calls-panel";
 import { uniquePhones } from "@/lib/voice-shared";
@@ -41,7 +42,10 @@ export function OutreachView({ data, activeState }: { data: AppData; activeState
   const byId = useMemo(() => new Map(data.households.map((household) => [household.id, household])), [data.households]);
   const allEntries = data.preplannerEntries ?? [];
   const entries = activeState ? allEntries.filter((entry) => sameState(byId.get(entry.householdId)?.state || "", activeState)) : allEntries;
-  const reached = entries.filter((entry) => entry.stage !== "confirmed");
+  // Contacts deferred for Chanukah stay off the follow-up list until they come back.
+  const reachedAll = entries.filter((entry) => entry.stage !== "confirmed");
+  const reached = reachedAll.filter((entry) => !isDeferred(byId.get(entry.householdId) ?? {}));
+  const deferredHidden = reachedAll.length - reached.length;
   const inboxUnread = useUnreadCount(data.unreadMessageCount ?? 0);
   const unreadHouseholds = new Set((data.messageThreads ?? []).filter((thread) => thread.unreadCount > 0).map((thread) => thread.householdId));
   const reachedUnread = reached.filter((entry) => unreadHouseholds.has(entry.householdId)).length;
@@ -94,6 +98,9 @@ export function OutreachView({ data, activeState }: { data: AppData; activeState
         </Button>
       ) : null}
       </div>
+      {tab === "reached_out" && deferredHidden ? (
+        <p className="mb-2 text-xs text-muted-foreground">{deferredHidden} deferred for Chanukah not shown. Find them on Contacts.</p>
+      ) : null}
       {tab === "calls" && canMessage ? (
         <div className="panel rounded-3xl p-4"><CallsPanel /></div>
       ) : tab === "inbox" && canMessage ? (

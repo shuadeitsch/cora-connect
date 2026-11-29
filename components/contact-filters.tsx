@@ -10,6 +10,7 @@ import { CONTACT_PROJECTS, FOCUS_STATES, UNSORTED_PROJECT, matchesStateFilter, s
 import { isSummerHome, CONTACT_TAGS, matchesTagFilter, showInContactList } from "@/lib/contact-tags";
 import { contactHasEmail, contactHasPhone, matchesVisitStatusFilters } from "@/lib/contact-match";
 import { formatMedium } from "@/lib/format";
+import { isDeferred } from "@/lib/defer";
 import { labeledVisitNotes } from "@/lib/visit-notes";
 import { extraAddressSearchText } from "@/lib/extra-addresses";
 import { compareVisitStatusGroup } from "@/lib/visit-status";
@@ -44,6 +45,7 @@ export const emptyFilters = {
   tag: "",
   tagsOn: false,
   duplicates: false,
+  deferredOnly: false,
   excludeSummer: false,
   outcome: "all" as OutcomeFilter,
   shliachDeleted: false,
@@ -77,6 +79,7 @@ export function filtersActive(filters: ContactFilters): boolean {
     || filters.tagsOn
     || filters.tag
     || filters.duplicates
+    || filters.deferredOnly
     || filters.excludeSummer
     || filters.outcome !== "all"
     || filters.shliachDeleted
@@ -108,6 +111,7 @@ export function activeFilterChips(filters: ContactFilters, isAdmin: boolean, tab
   for (const season of filters.seasons) chips.push({ key: `season:${season}`, label: season });
   if (filters.tagsOn) chips.push({ key: "tagsOn", label: filters.tag || "Tags" });
   if (filters.duplicates) chips.push({ key: "duplicates", label: "Possible duplicates" });
+  if (filters.deferredOnly) chips.push({ key: "deferredOnly", label: "Deferred (Chanukah)" });
   if (filters.excludeSummer) chips.push({ key: "excludeSummer", label: "Excluding summer homes" });
   if (isAdmin && filters.shliachDeleted) chips.push({ key: "shliachDeleted", label: "Deleted by shliach" });
   if (filters.cities.length) chips.push({ key: "cities", label: filters.cities.length === 1 ? "1 city" : `${filters.cities.length} cities` });
@@ -123,6 +127,7 @@ export function clearActiveFilter(filters: ContactFilters, key: string): Contact
   if (key === "tagsOn") return withDerivedFilters({ ...filters, tagsOn: false, tag: "" });
   if (key === "excludeSummer") return withDerivedFilters({ ...filters, excludeSummer: false });
   if (key === "duplicates") return withDerivedFilters({ ...filters, duplicates: false });
+  if (key === "deferredOnly") return withDerivedFilters({ ...filters, deferredOnly: false });
   if (key === "shliachDeleted") return withDerivedFilters({ ...filters, shliachDeleted: false });
   if (key === "cities") return withDerivedFilters({ ...filters, cities: [] });
   if (key === "state") return withDerivedFilters({ ...filters, state: "", cities: [] });
@@ -156,7 +161,8 @@ const OUTCOME_KEY = "cora_route_past_visits";
  * Route and trip builders pass rememberSummer so "Exclude summer homes" is remembered on this device
  * (off until someone turns it on, since summer homes are normal stops in the summer).
  */
-export function useContactFilters(data: AppData, query: string, gone: string[] = [], initialMode: SortMode | "" = "", rememberSummer = false) {
+export function useContactFilters(data: AppData, query: string, gone: string[] = [], initialMode: SortMode | "" = "", rememberSummer = false, showDeferred = false) {
+  // Only the Contacts page shows contacts deferred for Chanukah; maps and route planning skip them.
   const [filters, setFilters] = useState<ContactFilters>(() => ({
     ...emptyFilters,
     state: initialState(data),
@@ -227,11 +233,14 @@ export function useContactFilters(data: AppData, query: string, gone: string[] =
         seasons: filters.seasons,
       })) return false;
       if (filters.duplicates && !household.possibleDuplicate) return false;
+      const deferred = isDeferred(household);
+      if (deferred && !showDeferred) return false;
+      if (filters.deferredOnly && !deferred) return false;
       if (filters.excludeSummer && isSummerHome(household.tags)) return false;
       if (filters.outcome !== "all" && !outcomeAllowed(latestOutcome(household.contactVisits), filters.outcome)) return false;
       return true;
     });
-  }, [data.households, data.viewer.canViewHistory, data.viewer.role, query, filters.tag, filters.tagsOn, filters.shliachDeleted, filters.state, filters.hasEmail, filters.hasPhone, filters.visitCompleted, filters.visitDeferred, filters.visitNotVisited, filters.seasons, filters.duplicates, filters.excludeSummer, filters.outcome, gone]);
+  }, [data.households, data.viewer.canViewHistory, data.viewer.role, query, filters.tag, filters.tagsOn, filters.shliachDeleted, filters.state, filters.hasEmail, filters.hasPhone, filters.visitCompleted, filters.visitDeferred, filters.visitNotVisited, filters.seasons, filters.duplicates, filters.deferredOnly, filters.excludeSummer, filters.outcome, gone, showDeferred]);
 
   // Every city in the chosen state, alphabetical, with how many contacts each would show.
   const cityChoices = useMemo(() => {
@@ -292,7 +301,7 @@ export function useContactFilters(data: AppData, query: string, gone: string[] =
     setFilters({ ...emptyFilters, state: initialState(data) });
   }
 
-  return { filters, setFilters, tabs: stateTabs(data), beforeCity, cityChoices, matched, seasonChoices, chooseMode, resetFilters, clearFilters, toggle, isAdmin: data.viewer.role === "admin" };
+  return { filters, setFilters, tabs: stateTabs(data), beforeCity, cityChoices, matched, seasonChoices, chooseMode, resetFilters, clearFilters, toggle, isAdmin: data.viewer.role === "admin", showDeferred };
 }
 
 export type ContactFilterState = ReturnType<typeof useContactFilters>;
@@ -457,6 +466,9 @@ function FilterPanelBody({ ctl, onChange, onDone }: { ctl: ContactFilterState; o
           <legend className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Other</legend>
           <FilterCheck checked={filters.excludeSummer} label="Exclude summer homes" onChange={(on) => set({ excludeSummer: on })} />
           <FilterCheck checked={filters.duplicates} label="Possible duplicates" onChange={(on) => set({ duplicates: on })} />
+          {ctl.showDeferred ? (
+            <FilterCheck checked={filters.deferredOnly} label="Deferred for Chanukah" onChange={(on) => set({ deferredOnly: on })} />
+          ) : null}
           {ctl.isAdmin ? (
             <FilterCheck checked={filters.shliachDeleted} label="Deleted by shliach" onChange={(on) => set({ shliachDeleted: on })} />
           ) : null}

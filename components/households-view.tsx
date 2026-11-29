@@ -45,6 +45,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   deleteHouseholdsAction,
   markContactsRemovedAction,
+  setContactsDeferredAction,
   dismissDuplicateAction,
   mergeContactsAction,
   removeContactVisitAction,
@@ -54,6 +55,7 @@ import { restoreShliachHiddenAction, shareContactWithBochurimAction } from "@/li
 import { effectiveShare } from "@/lib/practice";
 import { listMySuggestionsForContactAction, submitContactEditSuggestionAction } from "@/lib/suggestion-actions";
 import { useUndoToast } from "@/components/undo-toast";
+import { DEFERRED_BADGE, chanukahDeferUntil, deferredUntilLabel, isDeferred } from "@/lib/defer";
 import { useRouter } from "next/navigation";
 import { shareWithBochurAction } from "@/lib/bochur-actions";
 import { CANONICAL_HEADERS } from "@/lib/csv";
@@ -125,7 +127,7 @@ export function HouseholdsView({
   const [view, setView] = useState<"cards" | "table">("cards");
   const [gone, setGone] = useState<string[]>([]);
   const [sort, setSort] = useState("name");
-  const filterCtl = useContactFilters(live, query, gone, initialMode === "duplicates" ? "duplicates" : "");
+  const filterCtl = useContactFilters(live, query, gone, initialMode === "duplicates" ? "duplicates" : "", false, true);
   const { filters } = filterCtl;
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -508,7 +510,7 @@ export function HouseholdsView({
                     <VisitChips visits={household.contactVisits ?? []} />
                     <ReactionBadge reaction={household.latestReaction} />
                     <DuplicateNote household={household} onOpen={openById} className="w-full rounded-2xl bg-amber-500/15 px-2 py-1 text-[11px]" />
-                    <TagBadges tags={household.tags} />
+                    <TagBadges tags={household.tags} deferredUntil={household.deferredUntil} />
                     {household.sharedWithCora ? null : <span className="text-xs">Private</span>}
                     {household.deletedByShliachAt ? (
                       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-100">
@@ -532,6 +534,7 @@ export function HouseholdsView({
                         <DropdownMenuItem onClick={() => setContact(household)}>Details</DropdownMenuItem>
                         {live.viewer.canEdit || live.viewer.canLogVisit ? <DropdownMenuItem onClick={() => setPreplanFor([household])}>Pre-planner</DropdownMenuItem> : null}
                         <DropdownMenuItem onClick={() => setHistory(household)}>History</DropdownMenuItem>
+                        {live.viewer.canEdit ? <DeferMenuItem household={household} /> : null}
                         {live.viewer.role === "bochur" ? <DropdownMenuItem disabled={Boolean(live.viewer.preview) && !practice.active} onClick={() => setEditing(household)}>Suggest an edit</DropdownMenuItem> : null}
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -592,7 +595,7 @@ export function HouseholdsView({
                           ) : "No address yet"}
                         </div>
                         <ExtraAddressSummary household={household} />
-                        <TagBadges tags={household.tags} />
+                        <TagBadges tags={household.tags} deferredUntil={household.deferredUntil} />
                         <NotePreview notes={notesFor(household, live.viewer.canViewHistory)} compact />
                       </div>
                     </div>
@@ -1700,6 +1703,7 @@ function ContactDialog({
                 <Button type="button" variant="outline" className="rounded-full" onClick={onPreplan}><CalendarClock className="size-4" /> Pre-planner</Button>
               ) : null}
             </div>
+            {household && canEdit ? <DeferToggle household={household} /> : null}
             {household ? <div className="pt-1"><ShareWithBochurimToggle household={household} data={data} /></div> : null}
             {household && data.viewer.role === "bochur" ? <BochurSuggestionStatus householdId={household.id} /> : null}
             <section>
@@ -1709,7 +1713,7 @@ function ContactDialog({
               ) : null}
               <div className="mt-2 flex flex-wrap gap-2">
                 <ReactionBadge reaction={household.latestReaction} />
-                <TagBadges tags={household.tags} />
+                <TagBadges tags={household.tags} deferredUntil={household.deferredUntil} />
                 <VisitChips visits={household.contactVisits ?? []} />
               </div>
               <div className="mt-3">
@@ -1890,16 +1894,75 @@ function HistoryDialog({ household, canHistory, onClose, onEditVisit }: { househ
   );
 }
 
-function TagBadges({ tags }: { tags: string[] }) {
+function TagBadges({ tags, deferredUntil }: { tags: string[]; deferredUntil?: string | null }) {
   const shown = displayTags(tags);
-  if (!shown.length) return null;
+  const deferred = isDeferred({ deferredUntil });
+  if (!shown.length && !deferred) return null;
   return (
     <>
+      {deferred && deferredUntil ? (
+        <span title={`Off maps, routes and bulk texts until ${deferredUntilLabel(deferredUntil)}`} className="rounded-full bg-violet-500/20 px-2 py-0.5 text-[11px] font-medium text-violet-950 dark:text-violet-100">{DEFERRED_BADGE}</span>
+      ) : null}
       {shown.map((tag) => (
         <span key={tag} className={tag === SUMMER_TAG ? "rounded-full bg-sky-500/20 px-2 py-0.5 text-[11px] font-medium text-sky-950" : "rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-medium text-amber-950"}>{tag}</span>
       ))}
     </>
   );
+}
+
+/** Turns "Defer for Chanukah" on or off. Toast has Undo. Nothing else on the contact changes. */
+function useDeferContact(household: HouseholdView) {
+  const toast = useToast();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [until, setUntil] = useState<string | null>(household.deferredUntil ?? null);
+  useEffect(() => setUntil(household.deferredUntil ?? null), [household.deferredUntil]);
+  const on = isDeferred({ deferredUntil: until });
+  function set(next: string | null, quiet = false) {
+    const before = until;
+    setUntil(next);
+    start(async () => {
+      const result = await setContactsDeferredAction([household.id], next);
+      if (!result.ok) {
+        setUntil(before);
+        toast({ title: result.error, tone: "error" });
+        return;
+      }
+      router.refresh();
+      if (quiet) return;
+      toast({
+        title: next ? `${household.name} deferred until ${deferredUntilLabel(next)}` : `${household.name} is back on maps and lists`,
+        undo: async () => set(before, true),
+      });
+    });
+  }
+  return { on, until, pending, toggle: () => set(on ? null : chanukahDeferUntil()) };
+}
+
+function DeferToggle({ household }: { household: HouseholdView }) {
+  const { on, until, pending, toggle } = useDeferContact(household);
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border px-3 py-2 text-sm">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        disabled={pending}
+        onClick={toggle}
+        className={cn("min-h-10 rounded-full px-3 text-sm font-medium disabled:opacity-50", on ? "bg-violet-700 text-white" : "bg-muted text-foreground")}
+      >
+        {on ? "Deferred for Chanukah" : "Defer for Chanukah"}
+      </button>
+      <span className="min-w-0 flex-1 text-xs text-muted-foreground">
+        {on && until ? `Off maps, routes and bulk texts. Back on ${deferredUntilLabel(until)}, or tap to undo.` : "Keeps them off maps, routes and bulk texts until after Chanukah."}
+      </span>
+    </div>
+  );
+}
+
+function DeferMenuItem({ household }: { household: HouseholdView }) {
+  const { on, pending, toggle } = useDeferContact(household);
+  return <DropdownMenuItem disabled={pending} onClick={toggle}>{on ? "Undo defer for Chanukah" : "Defer for Chanukah"}</DropdownMenuItem>;
 }
 
 function notesFor(household: HouseholdView, canHistory: boolean): LabeledNote[] {

@@ -256,6 +256,7 @@ export function present(source: Database, user: User, mode: AppData["mode"], tod
         sharedWithBochurim: isSharedWithBochurim(household.id),
         visitReaction: household.visitReaction,
         possibleDuplicate,
+        deferredUntil: household.deferredUntil ?? null,
         duplicateOf: duplicateMatchId,
         duplicateOfName,
         duplicateMatchId,

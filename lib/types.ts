@@ -178,6 +178,8 @@ export interface Household {
   importBatchId?: string | null;
   /** Who created the contact (auth user). */
   createdBy?: string | null;
+  /** "Defer for Chanukah": off maps, routes, bulk texts and Pre-planner lists until this date (YYYY-MM-DD). */
+  deferredUntil?: string | null;
 }
 
 export interface ContactVisit {
@@ -535,6 +537,8 @@ export interface HouseholdView {
   deletedByShliachBy: string | null;
   deletedByShliachName: string | null;
   sharedWithBochurim: boolean;
+  /** "Defer for Chanukah" until this date (YYYY-MM-DD); see lib/defer. */
+  deferredUntil?: string | null;
   visitReaction: HouseholdReaction | null;
   possibleDuplicate: boolean;
   duplicateOf: string | null;

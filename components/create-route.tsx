@@ -1,5 +1,6 @@
 "use client";
 
+import { isDeferred } from "@/lib/defer";
 import { RouteListOptions, OutcomeBadge, OutcomeSummary, useOutcomes } from "@/components/route-outcome";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -33,7 +34,10 @@ export function NameRouteForm({ data, ids, name: startName, onBack, onSaved }: {
   const overlap = useOverlap(data, projectId);
   const taken = ids.filter((id) => overlap.has(id));
   const [includeTaken, setIncludeTaken] = useState(false);
-  const saveIds = includeTaken ? ids : ids.filter((id) => !overlap.has(id));
+  // Contacts deferred for Chanukah are skipped unless the user chooses to include them.
+  const deferredIds = ids.filter((id) => isDeferred(data.households.find((h) => h.id === id) ?? {}));
+  const [includeDeferred, setIncludeDeferred] = useState(false);
+  const saveIds = (includeTaken ? ids : ids.filter((id) => !overlap.has(id))).filter((id) => includeDeferred || !deferredIds.includes(id));
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const toast = useToast();
@@ -90,6 +94,14 @@ export function NameRouteForm({ data, ids, name: startName, onBack, onSaved }: {
           <label className="flex items-center gap-2"><input type="radio" name="taken" checked={!includeTaken} onChange={() => setIncludeTaken(false)} /> Skip them</label>
           <label className="flex items-center gap-2"><input type="radio" name="taken" checked={includeTaken} onChange={() => setIncludeTaken(true)} /> Include anyway</label>
           {!saveIds.length ? <p className="text-xs">All of them are on another route. Choose Include anyway to save.</p> : null}
+        </fieldset>
+      ) : null}
+      {deferredIds.length ? (
+        <fieldset className="grid gap-1.5 rounded-xl bg-violet-50 p-3 text-sm text-violet-950 dark:bg-violet-950/40 dark:text-violet-100">
+          <legend className="sr-only">Contacts deferred for Chanukah</legend>
+          <p className="font-medium" role="status">{deferredIds.length} contact{deferredIds.length === 1 ? " is" : "s are"} deferred for Chanukah</p>
+          <label className="flex items-center gap-2"><input type="radio" name="deferred" checked={!includeDeferred} onChange={() => setIncludeDeferred(false)} /> Skip them</label>
+          <label className="flex items-center gap-2"><input type="radio" name="deferred" checked={includeDeferred} onChange={() => setIncludeDeferred(true)} /> Include anyway</label>
         </fieldset>
       ) : null}
       {error ? <Notice>{error}</Notice> : null}

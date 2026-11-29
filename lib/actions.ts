@@ -21,6 +21,7 @@ import {
   applyUndo,
   deleteHouseholds,
   markContactsRemoved,
+  setContactsDeferred,
   dismissDuplicate,
   deleteMember,
   deleteProject,
@@ -199,6 +200,15 @@ export async function markContactsRemovedAction(ids: string[], reason: "not_jewi
   const user = await actor();
   if (!user) return { ok: false as const, error: "Sign in again." };
   return refresh(await markContactsRemoved(user, ids, reason));
+}
+
+/** Defer for Chanukah, or undo it with until = null. */
+export async function setContactsDeferredAction(ids: string[], until: string | null) {
+  const writable = await requireWritable();
+  if (!writable.ok) return writable;
+  const user = await actor();
+  if (!user) return { ok: false as const, error: "Sign in again." };
+  return refresh(await setContactsDeferred(user, ids, until));
 }
 
 export async function undoAction(undo: UndoPayload) {

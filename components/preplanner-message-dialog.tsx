@@ -1,5 +1,6 @@
 "use client";
 
+import { isDeferred } from "@/lib/defer";
 import { fillTemplateBody, templateVarKeys, townFromCity, visitWhenFromScheduled } from "@/lib/whatsapp-vars";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { usePractice } from "@/components/practice-provider";
@@ -161,7 +162,7 @@ export function PreplannerMessageDialog({
   const practice = usePractice();
   const catalog = templatesOrDefault(data.outreachTemplates);
   const channels = useMemo(() => scopedChannels(data), [data]);
-  const baseHouses = useMemo(() => data.households.filter((house) => !house.deletedAt && !house.deletedByShliachAt && !isTaggedContact(house.tags)), [data.households]);
+  const baseHouses = useMemo(() => data.households.filter((house) => !house.deletedAt && !house.deletedByShliachAt && !isTaggedContact(house.tags) && !isDeferred(house)), [data.households]);
   const states = useMemo(() => [...new Set(baseHouses.map((house) => stateLabel(house.state || "")).filter(Boolean))].sort(), [baseHouses]);
   const entryByHouse = useMemo(() => {
     const map = new Map<string, PreplannerEntry>();
@@ -471,7 +472,7 @@ export function PreplannerMessageDialog({
     const entries = new Map((data.preplannerEntries ?? []).map((entry) => [entry.id, entry]));
     const items = saved.items.flatMap((item) => {
       const hit = people.get(item.personId);
-      if (!hit || isTaggedContact(hit.house.tags)) return [];
+      if (!hit || isTaggedContact(hit.house.tags) || isDeferred(hit.house)) return [];
       return [{ person: hit.person, house: hit.house, entry: item.entryId ? entries.get(item.entryId) : undefined, address: item.address }];
     });
     const skippedAlready = saved.items.slice(0, saved.index).length;

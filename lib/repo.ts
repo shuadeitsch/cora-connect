@@ -387,6 +387,28 @@ export async function deleteHouseholds(actor: User, ids: string[]): Promise<Acti
 }
 
 
+/** Defer for Chanukah (until = YYYY-MM-DD) or undo it (until = null). Changes nothing else on the contact. */
+export async function setContactsDeferred(actor: User, ids: string[], until: string | null): Promise<ActionResult> {
+  try {
+    assert(perms(actor).canEdit, "You don't have permission to update contacts.");
+    assert(ids.length, "Select a contact first.");
+    assert(until === null || /^\d{4}-\d{2}-\d{2}$/.test(until), "Pick a valid date.");
+    if (isSupabaseMode()) {
+      const supabase = await (await import("@/lib/supabase/server")).createClient();
+      const { data, error } = await supabase.from("households").update({ deferred_until: until }).in("id", ids).select("id");
+      if (error) throw new Error(/deferred_until/.test(error.message) ? "Defer isn't set up yet. Try again in a minute." : error.message);
+      assert((data ?? []).length, "You can't change this contact.");
+    } else {
+      applyDemo((draft) => {
+        for (const row of draft.households) if (ids.includes(row.id)) row.deferredUntil = until;
+      });
+    }
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "Could not defer the contact." };
+  }
+}
+
 export async function markContactsRemoved(
   actor: User,
   ids: string[],

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.20
+_Updated Nov 29, 2026, 10:09 AM (New York time)._
+- **Defer for Chanukah.** Each contact has a "Defer for Chanukah" switch in Details (tap the contact's name), and in the contact card's ⋯ menu on phones. While it's on, the contact gets a purple "Deferred (Chanukah)" badge and stays on the Contacts list and in search, but is left out of the Map, every route planner (Create route, Plan a trip, adding stops to a route), Pre-planner "Message contacts", "Message this state", and the Pre-planner "Reached out" follow-up list (which says how many are hidden). If deferred contacts are picked for a new route anyway, Save route skips them unless "Include anyway" is chosen.
+- It turns off by itself: the contact stores a date (deferred_until = Dec 13, 2026, the day after Chanukah) and comes back on Dec 13 with nothing to do. Tap the switch again (or Undo in the toast) to bring someone back early. Contacts → Filters → Other → "Deferred for Chanukah" lists everyone deferred.
+- This is separate from a visit's "Deferred" status, which stays as it was. New `households.deferred_until` column (migration 068). No contacts were changed or deferred.
+
 ## 1.9.19
 _Updated Nov 26, 2026, 11:39 AM (New York time)._
 - **Wisconsin removed.** Wisconsin is gone from the admin state tabs, the sign-up state choice, the Beta preview, messaging channel default states, the dashboard and breakdown state pickers, and the Chabad house picker in Settings. Sign-up now accepts Maine or New Hampshire. Import instructions list Maine, New Hampshire, or Unsorted.

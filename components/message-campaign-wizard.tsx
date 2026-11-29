@@ -1,5 +1,6 @@
 "use client";
 
+import { isDeferred } from "@/lib/defer";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { usePractice } from "@/components/practice-provider";
 import { startBulkSend, useBulkJob } from "@/components/bulk-send-tracker";
@@ -65,7 +66,7 @@ export function MessageCampaignWizard({
   // Never message removed contacts (Not Jewish, Probably doesn't exist, Deceased); summer homes follow the project setting.
   const summerCount = households.filter((house) => !isTaggedContact(house.tags ?? []) && isSummerHome(house.tags)).length;
   const audience = useMemo(
-    () => households.filter((house) => !isTaggedContact(house.tags ?? []) && !(excludeSummer && isSummerHome(house.tags))),
+    () => households.filter((house) => !isTaggedContact(house.tags ?? []) && !isDeferred(house) && !(excludeSummer && isSummerHome(house.tags))),
     [households, excludeSummer],
   );
 

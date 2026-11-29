@@ -281,6 +281,7 @@ export async function loadSupabase(actor: User): Promise<Database> {
     duplicateOf: nullableText(row, "duplicate_of"),
     importBatchId: nullableText(row, "import_batch_id"),
     createdBy: nullableText(row, "created_by"),
+    deferredUntil: nullableText(row, "deferred_until"),
     customFields:
       row.custom_fields && typeof row.custom_fields === "object"
         ? Object.fromEntries(Object.entries(row.custom_fields as Record<string, unknown>).map(([k, v]) => [k, String(v ?? "")]))
