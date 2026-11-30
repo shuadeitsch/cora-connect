@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { CALLER_ID, esc, siteOrigin, upsertCall, verifiedParams, voiceRpc, xml } from "@/lib/voice";
+import { normalizeState, US_STATES } from "@/lib/constants";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,6 +9,19 @@ const PATH = "/api/webhooks/twilio/voice";
 const NOTICE = "This call may be recorded.";
 
 type Resolved = { org_id: string; household_id: string | null; person_id: string | null; name: string | null };
+type Inbound = { org_id: string; household_id?: string; person_id?: string; name?: string; state?: string | null; ring: string[] };
+
+/** "Chabad of Maine" for a Maine contact, "Chabad of New Hampshire" for NH, and so on; plain "Chabad" when the caller isn't a contact in a known state. */
+function voicemailGreeting(state: string | null | undefined) {
+  const code = normalizeState(state ?? "");
+  const name = US_STATES.find(([abbr]) => abbr === code)?.[1];
+  const who = name ? `Chabad of ${name}` : "Chabad";
+  return `<Say voice="Polly.Joanna">${esc(`Thank you for calling ${who}. Nobody can take your call right now. Please leave a message after the tone.`)}</Say>`;
+}
+
+function resolveInbound(params: Record<string, string>) {
+  return voiceRpc<Inbound>("voice_resolve_inbound", { p_from: params.From || "", p_to: params.To || CALLER_ID }).catch(() => null);
+}
 
 export async function POST(req: Request) {
   const params = await verifiedParams(req, PATH);
@@ -29,9 +43,9 @@ export async function POST(req: Request) {
       await upsertCall({ sid: callSid, status: "completed", duration: String(dur), answered_at: new Date(Date.now() - dur * 1000).toISOString(), ended_at: new Date().toISOString() });
       return xml("");
     }
-    await upsertCall({ sid: callSid, status: "no-answer", voicemail: true });
+    const [, caller] = await Promise.all([upsertCall({ sid: callSid, status: "no-answer", voicemail: true }), resolveInbound(params)]);
     return xml(
-      `<Say voice="Polly.Joanna">Thank you for calling Chabad of Maine. Nobody can take your call right now. Please leave a message after the tone.</Say>` +
+      voicemailGreeting(caller?.state) +
         `<Record maxLength="120" playBeep="true" recordingStatusCallback="${statusUrl}" recordingStatusCallbackEvent="completed"/>` +
         `<Say voice="Polly.Joanna">Goodbye.</Say>`,
     );
@@ -66,7 +80,7 @@ export async function POST(req: Request) {
   }
 
   // Inbound call to the Cora number.
-  const info = await voiceRpc<{ org_id: string; household_id?: string; person_id?: string; name?: string; ring: string[] }>("voice_resolve_inbound", { p_from: from, p_to: params.To || CALLER_ID });
+  const info = await resolveInbound(params);
   if (info?.org_id) {
     await upsertCall({
       sid: callSid,
@@ -84,7 +98,7 @@ export async function POST(req: Request) {
   if (!ring.length) {
     await upsertCall({ sid: callSid, status: "no-answer", voicemail: true });
     return xml(
-      `<Say voice="Polly.Joanna">Thank you for calling Chabad of Maine. Nobody can take your call right now. Please leave a message after the tone.</Say>` +
+      voicemailGreeting(info?.state) +
         `<Record maxLength="120" playBeep="true" recordingStatusCallback="${statusUrl}" recordingStatusCallbackEvent="completed"/><Say voice="Polly.Joanna">Goodbye.</Say>`,
     );
   }

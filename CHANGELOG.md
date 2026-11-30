@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.21
+_Updated Nov 30, 2026, 8:00 AM (New York time)._
+- **Voicemail greeting matches the caller's state.** When nobody picks up a call to the Cora number, a caller saved on a Maine contact hears "Thank you for calling Chabad of Maine…", a New Hampshire contact hears "Thank you for calling Chabad of New Hampshire…", and any other state uses that state's name the same way. A caller who isn't a contact, or whose contact has no state, hears "Thank you for calling Chabad. Nobody can take your call right now. Please leave a message after the tone." If the lookup fails, the plain "Chabad" greeting plays. `voice_resolve_inbound` now also returns the contact's state (migration 069).
+
 ## 1.9.20
 _Updated Nov 29, 2026, 10:09 AM (New York time)._
 - **Defer for Chanukah.** Each contact has a "Defer for Chanukah" switch in Details (tap the contact's name), and in the contact card's ⋯ menu on phones. While it's on, the contact gets a purple "Deferred (Chanukah)" badge and stays on the Contacts list and in search, but is left out of the Map, every route planner (Create route, Plan a trip, adding stops to a route), Pre-planner "Message contacts", "Message this state", and the Pre-planner "Reached out" follow-up list (which says how many are hidden). If deferred contacts are picked for a new route anyway, Save route skips them unless "Include anyway" is chosen.
