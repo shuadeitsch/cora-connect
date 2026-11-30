@@ -11,11 +11,11 @@ const NOTICE = "This call may be recorded.";
 type Resolved = { org_id: string; household_id: string | null; person_id: string | null; name: string | null };
 type Inbound = { org_id: string; household_id?: string; person_id?: string; name?: string; state?: string | null; ring: string[] };
 
-/** "Chabad of Maine" for a Maine contact, "Chabad of New Hampshire" for NH, and so on; plain "Chabad" when the caller isn't a contact in a known state. */
+/** "Chabad Outreach to Rural Maine" for a Maine contact, "Chabad Outreach to Rural New Hampshire" for NH, and so on; plain "Chabad" when the caller isn't a contact in a known state. */
 function voicemailGreeting(state: string | null | undefined) {
   const code = normalizeState(state ?? "");
   const name = US_STATES.find(([abbr]) => abbr === code)?.[1];
-  const who = name ? `Chabad of ${name}` : "Chabad";
+  const who = name ? `Chabad Outreach to Rural ${name}` : "Chabad";
   return `<Say voice="Polly.Joanna">${esc(`Thank you for calling ${who}. Nobody can take your call right now. Please leave a message after the tone.`)}</Say>`;
 }
 

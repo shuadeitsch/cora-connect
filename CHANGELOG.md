@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.22
+_Updated Nov 30, 2026, 8:04 AM (New York time)._
+- **Voicemail greeting uses the full name.** A caller saved on a Maine contact now hears "Thank you for calling Chabad Outreach to Rural Maine. Nobody can take your call right now. Please leave a message after the tone." A New Hampshire contact hears the same with "Chabad Outreach to Rural New Hampshire", and any other state follows the same pattern ("Chabad Outreach to Rural <State>"). Callers who aren't a contact, or have no state, still hear "Thank you for calling Chabad. Nobody can take your call right now. Please leave a message after the tone."
+
 ## 1.9.21
 _Updated Nov 30, 2026, 8:00 AM (New York time)._
 - **Voicemail greeting matches the caller's state.** When nobody picks up a call to the Cora number, a caller saved on a Maine contact hears "Thank you for calling Chabad of Maine…", a New Hampshire contact hears "Thank you for calling Chabad of New Hampshire…", and any other state uses that state's name the same way. A caller who isn't a contact, or whose contact has no state, hears "Thank you for calling Chabad. Nobody can take your call right now. Please leave a message after the tone." If the lookup fails, the plain "Chabad" greeting plays. `voice_resolve_inbound` now also returns the contact's state (migration 069).
