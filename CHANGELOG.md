@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.24
+_Updated Dec 1, 2026, 3:15 AM (New York time)._
+- **Pre-planner Inbox follows the State menu.** With a state picked at the top of the Pre-planner (Maine, New Hampshire, New York…), the Inbox lists only conversations with contacts in that state (ME/Maine, NH/New Hampshire and NY/New York count as the same state), and the Inbox tab's count shows only that state's unread replies. The side bar and bottom bar Pre-planner badge still count every state, so a reply elsewhere isn't missed. Switching states closes a conversation from the old state. The Unknown sender tab stays available; with a state picked it notes that unknown numbers have no state, so they show for every state.
+- **All states in the Pre-planner State menu.** Admins, and shluchim with more than one state, can pick All states (the menu starts there). A shliach with one state still sees only his state. With All states picked, Outreach, Tasks and the Inbox show every state, and the Message sheet opens on All states instead of Maine.
+- **"Deleted by shliach" is now "Deleted"** on the Contacts filter checkbox, its filter chip, and the contact badge. Database columns are unchanged.
+
 ## 1.9.23
 _Updated Nov 30, 2026, 11:18 PM (New York time)._
 - **New York added as a state.** New York now works like Maine and New Hampshire: a New York tab on Contacts and the Map (All states / Maine / New Hampshire / New York / Unsorted), New York in the Pre-planner state menu and in the "Message contacts" state picker (admins), the contact form's state buttons, the sign-up state choice (sign-up now accepts Maine, New Hampshire or New York), the Beta preview, messaging channel default states, the dashboard and admin breakdown state pickers, and the Chabad house picker in Settings ("Chabad of New York"). Team invites and member state assignment list New York too. Import instructions accept New York or NY. Contacts with "NY" or "New York" show under the New York tab, not Unsorted.

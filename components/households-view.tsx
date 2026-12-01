@@ -514,7 +514,7 @@ export function HouseholdsView({
                     {household.sharedWithCora ? null : <span className="text-xs">Private</span>}
                     {household.deletedByShliachAt ? (
                       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-100">
-                        Deleted by shliach{household.deletedByShliachName ? ` (${household.deletedByShliachName}` : ""}{household.deletedByShliachAt ? `, ${household.deletedByShliachAt.slice(0, 10)}` : ""}{household.deletedByShliachName ? ")" : ""}
+                        Deleted{household.deletedByShliachName ? ` (${household.deletedByShliachName}` : ""}{household.deletedByShliachAt ? `, ${household.deletedByShliachAt.slice(0, 10)}` : ""}{household.deletedByShliachName ? ")" : ""}
                       </span>
                     ) : null}
                   </div>

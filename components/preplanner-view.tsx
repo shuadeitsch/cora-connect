@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useUndoToast } from "@/components/undo-toast";
 import { deletePreplannerEntriesAction, deletePreplannerEntryAction } from "@/lib/actions";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { preplannerSortKey, preplannerWhen, reachedHowLabel } from "@/lib/preplanner";
+import { preplannerSortKey, preplannerWhen, reachedHowLabel, unreadInState } from "@/lib/preplanner";
 import { useUnreadCount } from "@/components/inbox-unread";
 import { MessageInbox } from "@/components/message-inbox";
 import { latestMessageByHousehold } from "@/lib/messaging";
@@ -46,7 +46,10 @@ export function OutreachView({ data, activeState }: { data: AppData; activeState
   const reachedAll = entries.filter((entry) => entry.stage !== "confirmed");
   const reached = reachedAll.filter((entry) => !isDeferred(byId.get(entry.householdId) ?? {}));
   const deferredHidden = reachedAll.length - reached.length;
-  const inboxUnread = useUnreadCount(data.unreadMessageCount ?? 0);
+  const liveUnread = useUnreadCount(data.unreadMessageCount ?? 0);
+  // With a state picked, the Inbox tab counts only that state's replies (the side bar badge still counts every state).
+  const stateOfHouse = (id: string) => byId.get(id)?.state || "";
+  const inboxUnread = activeState ? unreadInState(data.messageThreads ?? [], stateOfHouse, activeState) : liveUnread;
   const unreadHouseholds = new Set((data.messageThreads ?? []).filter((thread) => thread.unreadCount > 0).map((thread) => thread.householdId));
   const reachedUnread = reached.filter((entry) => unreadHouseholds.has(entry.householdId)).length;
   const latestByHouse = latestMessageByHousehold(data.messageThreads ?? []);
@@ -105,7 +108,7 @@ export function OutreachView({ data, activeState }: { data: AppData; activeState
         <div className="panel rounded-3xl p-4"><CallsPanel /></div>
       ) : tab === "inbox" && canMessage ? (
         <div className="panel rounded-3xl p-4">
-          <MessageInbox data={data} onConfirmed={() => setTab("confirmed")} />
+          <MessageInbox data={data} stateFilter={activeState} onConfirmed={() => setTab("confirmed")} />
         </div>
       ) : !shown.length ? (
 
@@ -286,7 +289,7 @@ export function OutreachView({ data, activeState }: { data: AppData; activeState
         open={messaging}
         data={data}
         entries={shown}
-        initialState={activeState || undefined}
+        initialState={activeState}
         onClose={() => setMessaging(false)}
       />
       ) : null}

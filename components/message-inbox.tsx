@@ -14,7 +14,8 @@ import { MessageBubble, ThreadRow } from "@/components/message-bubble";
 import { CallButton } from "@/components/call-provider";
 import { uniquePhones } from "@/lib/voice-shared";
 import { PreplannerDialog } from "@/components/preplanner-dialog";
-import { preplannerWhen } from "@/lib/preplanner";
+import { preplannerWhen, threadsInState } from "@/lib/preplanner";
+import { stateLabel } from "@/lib/constants";
 import { usePractice } from "@/components/practice-provider";
 import { requestGmailSync, useGmailSyncOnOpen, useRefreshOnGmailSync } from "@/components/gmail-inbox-sync";
 
@@ -23,9 +24,12 @@ export function MessageInbox({
   householdId,
   compact = false,
   onConfirmed,
+  stateFilter = "",
 }: {
   data: AppData;
   householdId?: string;
+  /** Pre-planner state ("" = All states): only conversations with contacts in this state. */
+  stateFilter?: string;
   compact?: boolean;
   /** Called after a visit is confirmed here (the Pre-planner switches to its Confirmed visits tab). */
   onConfirmed?: () => void;
@@ -33,10 +37,11 @@ export function MessageInbox({
   const router = useRouter();
   const practice = usePractice();
   const [search, setSearch] = useState("");
-  const allThreads = useMemo(
-    () => sortThreadsForInbox((data.messageThreads ?? []).filter((thread) => !householdId || thread.householdId === householdId)),
-    [data.messageThreads, householdId],
-  );
+  const allThreads = useMemo(() => {
+    const stateOf = new Map(data.households.map((house) => [house.id, house.state || ""]));
+    const mine = (data.messageThreads ?? []).filter((thread) => !householdId || thread.householdId === householdId);
+    return sortThreadsForInbox(householdId ? mine : threadsInState(mine, (id) => stateOf.get(id) ?? "", stateFilter));
+  }, [data.messageThreads, data.households, householdId, stateFilter]);
   const [activeId, setActiveId] = useState<string | null>(householdId ? (allThreads[0]?.id ?? null) : null);
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [reply, setReply] = useState("");
@@ -59,6 +64,14 @@ export function MessageInbox({
   useRefreshOnGmailSync();
   const active = allThreads.find((thread) => thread.id === activeId) ?? null;
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // Switching the Pre-planner state closes a conversation that belongs to another state.
+  useEffect(() => {
+    if (householdId) return;
+    setActiveId((id) => (id && !allThreads.some((thread) => thread.id === id) ? null : id));
+    setReply("");
+    setError("");
+    setConfirmOpen(false);
+  }, [stateFilter]); // eslint-disable-line react-hooks/exhaustive-deps -- only when the state changes
   const canConfirm = !compact && data.viewer.canMessage && (data.viewer.canEdit || data.viewer.canLogVisit);
   const activeEntries = (data.preplannerEntries ?? []).filter((entry) => active && entry.householdId === active.householdId);
   const confirmedEntry = activeEntries.find((entry) => entry.stage === "confirmed" && entry.requestedDate);
@@ -120,6 +133,9 @@ export function MessageInbox({
         </div>
       ) : null}
       {syncProblem && admin ? <p className="rounded-xl bg-red-600 px-3 py-2 text-sm font-medium text-white [overflow-wrap:anywhere]">Gmail sync failed: {syncProblem}</p> : null}
+      {admin && !compact && tabKey === "unknown" && stateFilter ? (
+        <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">Unknown senders aren&apos;t linked to a contact yet, so they have no state and show here for every state, not just {stateLabel(stateFilter)}. Attach one to a contact to file it under that contact&apos;s state.</p>
+      ) : null}
       {admin && !compact && tabKey === "unknown" ? <UnmatchedInbox data={data} onCount={setUnknownCount} /> : null}
       {admin && !compact ? (
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -157,7 +173,7 @@ export function MessageInbox({
           return (
             <ThreadRow key={thread.id} thread={thread} name={house?.name ?? "Contact"} active={activeId === thread.id} onPick={() => setActiveId(thread.id)} />
           );
-        }) : <li className="text-sm text-muted-foreground">{search.trim() ? "No conversations match." : "No messages yet."}</li>}
+        }) : <li className="text-sm text-muted-foreground">{search.trim() ? "No conversations match." : stateFilter && !householdId ? `No conversations with ${stateLabel(stateFilter)} contacts yet.` : "No messages yet."}</li>}
       </ul>
       {active ? (
         <div className="grid min-w-0 gap-2 rounded-2xl border bg-card p-3">

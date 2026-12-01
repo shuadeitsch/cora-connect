@@ -1,3 +1,5 @@
+import { sameState, stateLabel } from "@/lib/constants";
+
 export const PREPLANNER_REACHED = [
   { id: "email", label: "Email" },
   { id: "text", label: "Text" },
@@ -132,4 +134,36 @@ export function preplannerCounts(
     else reachedOut += 1;
   }
   return { reachedOut, confirmed };
+}
+
+/** Conversations whose contact lives in the chosen Pre-planner state ("" = All states, keeps everything). */
+export function threadsInState<T extends { householdId: string }>(threads: T[], stateOf: (householdId: string) => string, state: string): T[] {
+  if (!state) return threads;
+  return threads.filter((thread) => sameState(stateOf(thread.householdId) || "", state));
+}
+
+/** Unread replies in the chosen Pre-planner state ("" = All states). */
+export function unreadInState<T extends { householdId: string; unreadCount: number }>(threads: T[], stateOf: (householdId: string) => string, state: string): number {
+  return threadsInState(threads, stateOf, state).reduce((sum, thread) => sum + (thread.unreadCount || 0), 0);
+}
+
+/**
+ * The Pre-planner State menu. Admins pick any state plus All states. A shliach with more than one state
+ * picks among his own plus All states. A single-state shliach has no menu and stays on his state.
+ */
+export function preplannerStateMenu(input: { isAdmin: boolean; own: string[]; known: string[] }): { choices: string[]; allStates: boolean } {
+  const own = [...new Set(input.own.map((name) => stateLabel(name)).filter(Boolean))].sort();
+  if (input.isAdmin) return { choices: [...new Set(input.known.map((name) => stateLabel(name)).filter(Boolean))].sort(), allStates: true };
+  if (own.length > 1) return { choices: own, allStates: true };
+  return { choices: own, allStates: false };
+}
+
+/**
+ * The state actually in effect: a saved pick that is still on the menu, else "" (All states).
+ * Without a menu (single-state shliach) it is always "": the server already limits him to his state,
+ * and his contacts with a blank state must not drop out.
+ */
+export function preplannerActiveState(saved: string, menu: { choices: string[]; allStates: boolean }): string {
+  if (!menu.allStates) return "";
+  return saved && menu.choices.includes(saved) ? saved : "";
 }

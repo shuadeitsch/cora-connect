@@ -113,7 +113,7 @@ export function activeFilterChips(filters: ContactFilters, isAdmin: boolean, tab
   if (filters.duplicates) chips.push({ key: "duplicates", label: "Possible duplicates" });
   if (filters.deferredOnly) chips.push({ key: "deferredOnly", label: "Deferred (Chanukah)" });
   if (filters.excludeSummer) chips.push({ key: "excludeSummer", label: "Excluding summer homes" });
-  if (isAdmin && filters.shliachDeleted) chips.push({ key: "shliachDeleted", label: "Deleted by shliach" });
+  if (isAdmin && filters.shliachDeleted) chips.push({ key: "shliachDeleted", label: "Deleted" });
   if (filters.cities.length) chips.push({ key: "cities", label: filters.cities.length === 1 ? "1 city" : `${filters.cities.length} cities` });
   return chips;
 }
@@ -470,7 +470,7 @@ function FilterPanelBody({ ctl, onChange, onDone }: { ctl: ContactFilterState; o
             <FilterCheck checked={filters.deferredOnly} label="Deferred for Chanukah" onChange={(on) => set({ deferredOnly: on })} />
           ) : null}
           {ctl.isAdmin ? (
-            <FilterCheck checked={filters.shliachDeleted} label="Deleted by shliach" onChange={(on) => set({ shliachDeleted: on })} />
+            <FilterCheck checked={filters.shliachDeleted} label="Deleted" onChange={(on) => set({ shliachDeleted: on })} />
           ) : null}
         </fieldset>
         {filters.state && cityChoices.length ? (

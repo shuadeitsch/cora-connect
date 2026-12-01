@@ -280,7 +280,12 @@ export function PreplannerMessageDialog({
     } else setReach(scope === "preplanner" ? "reached" : "new");
     const terr = (data.viewer.territory ?? []).map((row) => stateLabel(row.state)).filter(Boolean);
     const want = initialState ? stateLabel(initialState) : "";
-    setStateSel(isAdmin ? (want && states.includes(want) ? want : states.includes("Maine") ? "Maine" : "") : (terr.find((name) => states.includes(name)) ?? ""));
+    // Opened from the Pre-planner, follow its State menu ("" = All states). Elsewhere admins start on Maine.
+    const fromPreplanner = initialState !== undefined;
+    const canAll = isAdmin || states.length > 1;
+    if (want && states.includes(want)) setStateSel(want);
+    else if (fromPreplanner && !want && canAll) setStateSel("");
+    else setStateSel(isAdmin ? (states.includes("Maine") ? "Maine" : "") : (terr.find((name) => states.includes(name)) ?? ""));
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- reset when the sheet opens
 
   const type = channelTypeFor(mode);
@@ -807,7 +812,7 @@ export function PreplannerMessageDialog({
                 <label className="grid gap-1 text-sm">
                   <span className="text-muted-foreground">State</span>
                   <select className="h-11 rounded-xl border bg-card px-3 text-sm" value={stateSel} onChange={(event) => { setStateSel(event.target.value); setCities([]); }} aria-label="State">
-                    {isAdmin ? <option value="">All states</option> : null}
+                    {isAdmin || states.length > 1 ? <option value="">All states</option> : null}
                     {states.map((name) => <option key={name} value={name}>{name}</option>)}
                   </select>
                 </label>

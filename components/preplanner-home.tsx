@@ -5,13 +5,14 @@ import { PageHeader } from "@/components/page-header";
 import { OutreachView } from "@/components/preplanner-view";
 import { PreplannerTasksPanel } from "@/components/preplanner-tasks-panel";
 import { FOCUS_STATES, stateLabel } from "@/lib/constants";
+import { preplannerActiveState, preplannerStateMenu } from "@/lib/preplanner";
 import type { PreplannerTask } from "@/lib/preplanner-tasks";
 import type { AppData } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const STATE_KEY = "cora-preplanner-state";
 
-/** Pre-planner: pick a state (admins choose; others are locked to their own), then Outreach or Tasks. */
+/** Pre-planner: pick a state (admins and multi-state shluchim choose, with All states; single-state shluchim are locked to their own), then Outreach or Tasks. */
 export function PreplannerHome({ data, tasks }: { data: AppData; tasks: PreplannerTask[] }) {
   const isAdmin = data.viewer.role === "admin";
   const [section, setSection] = useState<"outreach" | "tasks">("outreach");
@@ -23,10 +24,11 @@ export function PreplannerHome({ data, tasks }: { data: AppData; tasks: Preplann
     for (const task of tasks) { const st = stateLabel(task.state || ""); if (st) set.add(st); }
     return [...set].sort();
   }, [data.households, tasks]);
+  const menu = useMemo(() => preplannerStateMenu({ isAdmin, own, known: stateOptions }), [isAdmin, own, stateOptions]);
   useEffect(() => {
     try { setStateFilter(window.localStorage.getItem(STATE_KEY) ?? ""); } catch { /* ignore */ }
   }, []);
-  const activeState = isAdmin && stateOptions.includes(stateFilter) ? stateFilter : "";
+  const activeState = preplannerActiveState(stateFilter, menu);
   function chooseState(value: string) {
     setStateFilter(value);
     try { window.localStorage.setItem(STATE_KEY, value); } catch { /* ignore */ }
@@ -38,12 +40,12 @@ export function PreplannerHome({ data, tasks }: { data: AppData; tasks: Preplann
     <div className="mx-auto max-w-3xl">
       <PageHeader title="Pre-planner" crumb="Pre-planner" />
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        {isAdmin ? (
+        {menu.allStates ? (
           <label className="flex w-full items-center gap-2 text-sm sm:w-auto">
             <span className="text-muted-foreground">State</span>
             <select className="h-11 min-w-0 flex-1 rounded-xl border bg-card px-3 text-sm sm:flex-none" value={activeState} onChange={(event) => chooseState(event.target.value)} aria-label="State">
               <option value="">All states</option>
-              {stateOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+              {menu.choices.map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
         ) : (
@@ -57,7 +59,7 @@ export function PreplannerHome({ data, tasks }: { data: AppData; tasks: Preplann
       {section === "outreach" ? (
         <OutreachView data={data} activeState={activeState} />
       ) : (
-        <PreplannerTasksPanel tasks={tasks} activeState={activeState} defaultState={own[0] ?? ""} stateChoices={stateOptions} isAdmin={isAdmin} />
+        <PreplannerTasksPanel tasks={tasks} activeState={activeState} defaultState={own[0] ?? ""} stateChoices={isAdmin ? stateOptions : menu.choices} isAdmin={isAdmin} />
       )}
     </div>
   );

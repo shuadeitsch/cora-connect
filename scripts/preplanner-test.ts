@@ -1,4 +1,4 @@
-import { normalizeRequestedTime, parseReachedHow, parseReachedHows, parseStage, preplannerCounts, preplannerSortKey, preplannerWhen, reachedHowLabel } from "../lib/preplanner";
+import { normalizeRequestedTime, preplannerActiveState, preplannerStateMenu, threadsInState, unreadInState, parseReachedHow, parseReachedHows, parseStage, preplannerCounts, preplannerSortKey, preplannerWhen, reachedHowLabel } from "../lib/preplanner";
 
 function assert(ok: unknown, message: string) {
   if (!ok) throw new Error(message);
@@ -33,3 +33,35 @@ const counts = preplannerCounts(
 );
 assert(counts.reachedOut === 1 && counts.confirmed === 1, `chanukah+ME counts, got ${counts.reachedOut}/${counts.confirmed}`);
 console.log("preplanner stage counts ok");
+
+// Pre-planner State menu and Inbox filtering by state.
+const houseState: Record<string, string> = { me1: "ME", me2: "Maine", nh1: "New Hampshire", ny1: "NY", none: "" };
+const stateOf = (id: string) => houseState[id] ?? "";
+const threads = [
+  { householdId: "me1", unreadCount: 2 },
+  { householdId: "me2", unreadCount: 0 },
+  { householdId: "nh1", unreadCount: 3 },
+  { householdId: "ny1", unreadCount: 1 },
+  { householdId: "none", unreadCount: 4 },
+];
+assert(threadsInState(threads, stateOf, "").length === 5, "All states keeps every conversation");
+assert(threadsInState(threads, stateOf, "Maine").map((t) => t.householdId).join() === "me1,me2", "Maine keeps ME and Maine contacts");
+assert(threadsInState(threads, stateOf, "New Hampshire").map((t) => t.householdId).join() === "nh1", "New Hampshire keeps NH only");
+assert(threadsInState(threads, stateOf, "New York").map((t) => t.householdId).join() === "ny1", "New York keeps NY only");
+assert(unreadInState(threads, stateOf, "Maine") === 2, "Maine unread count");
+assert(unreadInState(threads, stateOf, "New Hampshire") === 3, "New Hampshire unread count");
+assert(unreadInState(threads, stateOf, "") === 10, "All states unread counts everything");
+
+const adminMenu = preplannerStateMenu({ isAdmin: true, own: [], known: ["New York", "Maine", "NH"] });
+assert(adminMenu.allStates, "admins get All states");
+assert(adminMenu.choices.join() === "Maine,New Hampshire,New York", `admin choices, got ${adminMenu.choices.join()}`);
+assert(preplannerActiveState("", adminMenu) === "", "admin default is All states");
+assert(preplannerActiveState("Maine", adminMenu) === "Maine", "admin keeps a saved state");
+assert(preplannerActiveState("Wisconsin", adminMenu) === "", "a saved state no longer on the menu falls back to All states");
+const multi = preplannerStateMenu({ isAdmin: false, own: ["ME", "New Hampshire"], known: ["Maine", "New Hampshire", "New York"] });
+assert(multi.allStates && multi.choices.join() === "Maine,New Hampshire", "multi-state shliach gets his states plus All states");
+assert(preplannerActiveState("New York", multi) === "", "multi-state shliach cannot pick another state");
+const single = preplannerStateMenu({ isAdmin: false, own: ["ME"], known: ["Maine", "New Hampshire"] });
+assert(!single.allStates && single.choices.join() === "Maine", "single-state shliach has no All states");
+assert(preplannerActiveState("New Hampshire", single) === "", "single-state shliach is never filtered on the client");
+console.log("preplanner state menu ok");
