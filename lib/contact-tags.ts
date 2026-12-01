@@ -179,7 +179,7 @@ export function countRemovedTagged(
     if (stateFilter && stateFilter !== "ALL") {
       const a = house.state.trim().toUpperCase();
       const b = stateFilter.trim().toUpperCase();
-      const map: Record<string, string> = { MAINE: "ME", "NEW HAMPSHIRE": "NH", WISCONSIN: "WI" };
+      const map: Record<string, string> = { MAINE: "ME", "NEW HAMPSHIRE": "NH", "NEW YORK": "NY", WISCONSIN: "WI" };
       const code = (s: string) => map[s] ?? s;
       if (code(a) !== code(b) && a !== b) return false;
     }

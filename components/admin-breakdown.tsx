@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 const STATES: { code: string; name: string }[] = [
   { code: "ME", name: "Maine" },
   { code: "NH", name: "New Hampshire" },
+  { code: "NY", name: "New York" },
 ];
 const KEY = "cora.dashboard.admin";
 type Metric = "visits" | "contacts";

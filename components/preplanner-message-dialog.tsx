@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useUndoToast } from "@/components/undo-toast";
 import { recordExternalMessageAction } from "@/lib/actions";
-import { stateLabel } from "@/lib/constants";
+import { FOCUS_STATES, stateLabel } from "@/lib/constants";
 import { addressesForFamily, bestTextNumber, channelFamily, defaultStatesOverlap, withinWhatsAppWindow } from "@/lib/messaging";
 import { isTaggedContact } from "@/lib/contact-tags";
 import { fillPlaceholders, templatesOrDefault } from "@/lib/outreach";
@@ -163,7 +163,7 @@ export function PreplannerMessageDialog({
   const catalog = templatesOrDefault(data.outreachTemplates);
   const channels = useMemo(() => scopedChannels(data), [data]);
   const baseHouses = useMemo(() => data.households.filter((house) => !house.deletedAt && !house.deletedByShliachAt && !isTaggedContact(house.tags) && !isDeferred(house)), [data.households]);
-  const states = useMemo(() => [...new Set(baseHouses.map((house) => stateLabel(house.state || "")).filter(Boolean))].sort(), [baseHouses]);
+  const states = useMemo(() => [...new Set([...(data.viewer.role === "admin" ? FOCUS_STATES.filter((item) => item.code !== "Unsorted").map((item) => item.name) : []), ...baseHouses.map((house) => stateLabel(house.state || ""))].filter(Boolean))].sort(), [baseHouses, data.viewer.role]);
   const entryByHouse = useMemo(() => {
     const map = new Map<string, PreplannerEntry>();
     for (const entry of [...(data.preplannerEntries ?? []), ...entries]) if (!map.has(entry.householdId)) map.set(entry.householdId, entry);

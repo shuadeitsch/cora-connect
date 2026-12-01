@@ -51,6 +51,7 @@ export const UNSORTED_STATE = "Unsorted";
 export const FOCUS_STATES = [
   { code: "ME", name: "Maine" },
   { code: "NH", name: "New Hampshire" },
+  { code: "NY", name: "New York" },
   { code: UNSORTED_STATE, name: UNSORTED_STATE },
 ] as const;
 
@@ -125,7 +126,7 @@ export function sameState(left: string, right: string): boolean {
   return normalizeState(left).toLowerCase() === normalizeState(right).toLowerCase();
 }
 
-/** Blank, the word Unsorted, or a value that is not a US state. Maine and New Hampshire stay on their own tabs. */
+/** Blank, the word Unsorted, or a value that is not a US state. Maine, New Hampshire and New York stay on their own tabs. */
 export function isUnsortedState(value: string): boolean {
   const raw = value.trim();
   if (!raw) return true;

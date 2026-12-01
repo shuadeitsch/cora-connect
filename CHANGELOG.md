@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.23
+_Updated Nov 30, 2026, 11:18 PM (New York time)._
+- **New York added as a state.** New York now works like Maine and New Hampshire: a New York tab on Contacts and the Map (All states / Maine / New Hampshire / New York / Unsorted), New York in the Pre-planner state menu and in the "Message contacts" state picker (admins), the contact form's state buttons, the sign-up state choice (sign-up now accepts Maine, New Hampshire or New York), the Beta preview, messaging channel default states, the dashboard and admin breakdown state pickers, and the Chabad house picker in Settings ("Chabad of New York"). Team invites and member state assignment list New York too. Import instructions accept New York or NY. Contacts with "NY" or "New York" show under the New York tab, not Unsorted.
+- Data: New York gets the same summer-home defaults per project as the other two states (Summer projects include summer homes, Chanukah 5787 excludes them) (migration 070). No contacts were changed. There's no New York messaging channel or Chanukah template yet.
+
 ## 1.9.22
 _Updated Nov 30, 2026, 8:04 AM (New York time)._
 - **Voicemail greeting uses the full name.** A caller saved on a Maine contact now hears "Thank you for calling Chabad Outreach to Rural Maine. Nobody can take your call right now. Please leave a message after the tone." A New Hampshire contact hears the same with "Chabad Outreach to Rural New Hampshire", and any other state follows the same pattern ("Chabad Outreach to Rural <State>"). Callers who aren't a contact, or have no state, still hear "Thank you for calling Chabad. Nobody can take your call right now. Please leave a message after the tone."

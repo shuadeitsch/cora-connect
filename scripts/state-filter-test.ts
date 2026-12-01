@@ -24,5 +24,10 @@ assert(!matchesStateFilter("Iowa", "Unsorted"), "another US state stays off the 
 assert(!matchesStateFilter("South Dakota", "Unsorted"), "South Dakota stays off the Unsorted tab");
 assert(isUnsortedState(""), "blank is unsorted");
 assert(!isUnsortedState("NH"), "NH is not unsorted");
+assert(normalizeState("New York") === "NY", "New York becomes NY");
+assert(matchesStateFilter("NY", "New York"), "New York tab keeps NY contacts");
+assert(matchesStateFilter("new york", "New York"), "New York tab keeps lowercase new york");
+assert(!matchesStateFilter("NY", "Unsorted"), "NY is not unsorted");
+assert(!matchesStateFilter("NY", "Maine"), "NY is not Maine");
 
 console.log("state filter ok");

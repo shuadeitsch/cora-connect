@@ -45,7 +45,7 @@ type ReportRow = {
 };
 
 function stateCode(raw: string) {
-  const map: Record<string, string> = { Maine: "ME", "New Hampshire": "NH", Wisconsin: "WI", ME: "ME", NH: "NH", WI: "WI" };
+  const map: Record<string, string> = { Maine: "ME", "New Hampshire": "NH", "New York": "NY", Wisconsin: "WI", ME: "ME", NH: "NH", NY: "NY", WI: "WI" };
   return map[raw] ?? raw.toUpperCase();
 }
 

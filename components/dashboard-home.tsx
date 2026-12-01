@@ -58,7 +58,7 @@ export function DashboardHome({ data }: { data: AppData }) {
   const filteredHouseholds = useMemo(() => {
     return data.households.filter((house) => {
       if (admin && state !== "ALL") {
-        const map: Record<string, string> = { Maine: "ME", "New Hampshire": "NH", Wisconsin: "WI", ME: "ME", NH: "NH", WI: "WI" };
+        const map: Record<string, string> = { Maine: "ME", "New Hampshire": "NH", "New York": "NY", Wisconsin: "WI", ME: "ME", NH: "NH", NY: "NY", WI: "WI" };
         const code = STATES.find((s) => s.code === state)?.code ?? state;
         if ((map[house.state] ?? house.state) !== code && (house.state || "").toUpperCase() !== code) return false;
       }

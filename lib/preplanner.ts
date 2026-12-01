@@ -116,7 +116,7 @@ export function preplannerCounts(
   const byId = new Map(households.map((household) => [household.id, household]));
   const projectId = filters.projectId && filters.projectId !== "ALL" ? filters.projectId : "";
   const state = (filters.state && filters.state !== "ALL" ? filters.state : "").toUpperCase();
-  const stateAliases: Record<string, string> = { MAINE: "ME", "NEW HAMPSHIRE": "NH", WISCONSIN: "WI", ME: "ME", NH: "NH", WI: "WI" };
+  const stateAliases: Record<string, string> = { MAINE: "ME", "NEW HAMPSHIRE": "NH", "NEW YORK": "NY", WISCONSIN: "WI", ME: "ME", NH: "NH", NY: "NY", WI: "WI" };
   const wanted = state ? (stateAliases[state] ?? state) : "";
   let reachedOut = 0;
   let confirmed = 0;
