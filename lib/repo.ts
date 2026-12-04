@@ -5,6 +5,7 @@ import { CONTACT_PROJECTS, OWNER_EMAIL, contactInTerritory, normalizeActivity, n
 import { parseVisitStatus } from "@/lib/visit-status";
 import { importWrites, planImport } from "@/lib/import-plan";
 import { DEMO_PASSWORD } from "@/lib/demo-accounts";
+import { withDeferredStopsKept } from "@/lib/defer-state";
 import { todayIso } from "@/lib/format";
 import { geocodeAddress } from "@/lib/geo";
 import { newId } from "@/lib/ids";
@@ -795,7 +796,10 @@ export async function saveRoute(actor: User, input: RouteInput): Promise<ActionR
     const existing = input.id ? db.routes.find((route) => route.id === input.id) : undefined;
     // Editing a route that was deleted (or hidden) meanwhile must fail, not quietly make a new one.
     assert(!input.id || existing, "That route is no longer available. It may have been deleted.");
-    const ids = input.householdIds.filter((id) => db.households.some((household) => household.id === id && canSeeHousehold(db, actor, id)));
+    const visible = input.householdIds.filter((id) => db.households.some((household) => household.id === id && canSeeHousehold(db, actor, id)));
+    // Editing or re-ordering a route must not drop contacts deferred for Chanukah; they stay on the
+    // saved route and come back after the defer date. The visible list (and Start route) already skips them.
+    const ids = existing ? withDeferredStopsKept(visible, existing.stops, db.households) : visible;
     assert(ids.length, "Those households aren't available to you.");
     const route = {
       id: existing?.id ?? newId(),

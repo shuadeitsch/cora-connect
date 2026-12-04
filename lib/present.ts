@@ -6,6 +6,7 @@ import { isListedProject, listedProjects, parseHouseholdReaction, projectLabel }
 import { isRealVisit } from "@/lib/visited";
 import { monthKey, fullAddress } from "@/lib/format";
 import { parseExtraAddresses } from "@/lib/extra-addresses";
+import { isDeferred } from "@/lib/defer-state";
 import { legMiles } from "@/lib/model";
 import {
   allowedHouseholdIds,
@@ -309,12 +310,15 @@ export function present(source: Database, user: User, mode: AppData["mode"], tod
 
   const routes: RouteView[] = visibleRoutes
     .map((route) => {
+      // Deferred contacts stay on the saved route in the database and come back after
+      // the defer date; they are left out of the list, map, miles and Start route until then.
       const stops = [...route.stops]
         .sort((a, b) => a.position - b.position)
-        .map((stop) => {
+        .flatMap((stop) => {
           const household = db.households.find((item) => item.id === stop.householdId);
+          if (isDeferred(household ?? {})) return [];
           const person = db.people.find((item) => item.householdId === stop.householdId && item.name.trim());
-          return {
+          return [{
             householdId: stop.householdId,
             position: stop.position,
             name: person?.name.trim() || household?.name || "Removed contact",
@@ -325,8 +329,9 @@ export function present(source: Database, user: User, mode: AppData["mode"], tod
             lat: household?.lat ?? null,
             lng: household?.lng ?? null,
             phone: hideContact ? "" : person?.phone ?? "",
-          };
-        });
+          }];
+        })
+        .map((stop, position) => ({ ...stop, position }));
       return {
         id: route.id,
         name: route.name,

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.25
+_Updated Dec 4, 2026, 9:32 AM (New York time)._
+- **Saved routes skip contacts deferred for Chanukah.** A contact with Defer for Chanukah on is now left out of already-saved routes too: the stop list, stop count, miles, the route map, Auto-order, and Start route (so Google/Apple Maps also skip them). The stop stays on the route in the database and comes back on its own the day after Chanukah (Dec 13, 2026). Saving or re-ordering a route does not drop those stops.
+- Data: on the nine existing Maine Chanukah 5787 routes, summer-home contacts and people who clearly said no (or asked to be removed / wrong number) after the Nov 25 Chanukah text were deferred until Dec 13. They still appear on the Contacts list (with the Deferred badge) and in the Inbox. Route stops were not deleted.
+
 ## 1.9.24
 _Updated Dec 1, 2026, 3:15 AM (New York time)._
 - **Pre-planner Inbox follows the State menu.** With a state picked at the top of the Pre-planner (Maine, New Hampshire, New York…), the Inbox lists only conversations with contacts in that state (ME/Maine, NH/New Hampshire and NY/New York count as the same state), and the Inbox tab's count shows only that state's unread replies. The side bar and bottom bar Pre-planner badge still count every state, so a reply elsewhere isn't missed. Switching states closes a conversation from the old state. The Unknown sender tab stays available; with a state picked it notes that unknown numbers have no state, so they show for every state.

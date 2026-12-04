@@ -1,5 +1,7 @@
 import { HDate, HebrewCalendar, flags } from "@hebcal/core";
 
+export { DEFERRED_BADGE, deferredUntilLabel, isDeferred, skipDeferredStops, withDeferredStopsKept } from "@/lib/defer-state";
+
 /**
  * "Defer for Chanukah": a contact-level hold, separate from a visit's Deferred status.
  * The contact stores deferred_until (a date). While today (New York) is before that date the
@@ -26,18 +28,4 @@ export function chanukahDeferUntil(now: Date = new Date()): string {
     if (until > today) return until;
   }
   return "2026-12-13";
-}
-
-export function isDeferred(house: { deferredUntil?: string | null }, now: Date = new Date()): boolean {
-  const until = house.deferredUntil;
-  if (!until || !/^\d{4}-\d{2}-\d{2}/.test(until)) return false;
-  return nyToday(now) < until.slice(0, 10);
-}
-
-export const DEFERRED_BADGE = "Deferred (Chanukah)";
-
-/** "Dec 13" for the badge tooltip and the toggle hint. */
-export function deferredUntilLabel(until: string): string {
-  const [y, m, d] = until.slice(0, 10).split("-").map(Number);
-  return new Date(y!, m! - 1, d!, 12).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
