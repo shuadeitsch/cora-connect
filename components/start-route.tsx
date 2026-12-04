@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { MapPoint } from "@/components/map-points";
 import { geocodeStartAction } from "@/lib/actions";
+import { driveOrderAction } from "@/lib/drive-order-actions";
 import { fullAddress } from "@/lib/format";
 import { quickestOrder } from "@/lib/geo";
 import type { RouteStopView } from "@/lib/types";
@@ -43,17 +44,26 @@ export function StartRoute({
   const [text, setText] = useState("");
   const [start, setStart] = useState<Start | null>(null);
   const [order, setOrder] = useState<string[] | null>(null);
+  const [byDrive, setByDrive] = useState(false);
   const [leg, setLeg] = useState(0);
   const [appleStop, setAppleStop] = useState(0);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [pending, run] = useTransition();
 
-  function plan(from: Start) {
-    const ids = quickestOrder(from, stops.map((stop) => {
+  async function plan(from: Start) {
+    const points = stops.map((stop) => {
       const point = pointOf(stop);
       return { id: stop.householdId, lat: point?.lat ?? null, lng: point?.lng ?? null };
-    }));
+    });
+    // Drive-time order from Google when it's set up on the server; the straight-line order if not, or on any problem.
+    let ids = quickestOrder(from, points);
+    let google = false;
+    try {
+      const result = await driveOrderAction({ start: { lat: from.lat, lng: from.lng }, stops: points });
+      if (result.source === "google" && result.ids.length === points.length) { ids = result.ids; google = true; }
+    } catch {}
+    setByDrive(google);
     setStart(from);
     setOrder(ids);
     setLeg(0);
@@ -94,7 +104,7 @@ export function StartRoute({
           run(async () => {
             const result = await geocodeStartAction(typed);
             if (!result.ok) setError(result.error);
-            else plan({ lat: result.data.lat, lng: result.data.lng, param: typed });
+            else await plan({ lat: result.data.lat, lng: result.data.lng, param: typed });
           });
         }}
       >
@@ -108,7 +118,7 @@ export function StartRoute({
             setError("");
             if (!navigator.geolocation) { setError("This device can't share its location."); return; }
             navigator.geolocation.getCurrentPosition(
-              (pos) => { setText("My location"); plan({ lat: pos.coords.latitude, lng: pos.coords.longitude, param: `${pos.coords.latitude},${pos.coords.longitude}` }); },
+              (pos) => { setText("My location"); run(async () => { await plan({ lat: pos.coords.latitude, lng: pos.coords.longitude, param: `${pos.coords.latitude},${pos.coords.longitude}` }); }); },
               () => setError("Location is blocked. Allow location for this site, or type an address."),
               { enableHighAccuracy: true, timeout: 15000 },
             );
@@ -120,6 +130,7 @@ export function StartRoute({
       {error ? <div className="mt-2"><Notice>{error}</Notice></div> : null}
       {order ? (
         <>
+          {byDrive ? <p className="mt-3 text-xs text-muted-foreground">Ordered by drive time.</p> : null}
           <ol className="mt-3 space-y-1 text-sm">
             {ordered.map((stop, index) => (
               <li key={stop.householdId} className="flex gap-2 rounded-lg bg-background px-2 py-1.5">

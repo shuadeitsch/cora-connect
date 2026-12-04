@@ -14,6 +14,7 @@ import type { MapPin } from "@/components/map-canvas";
 import { deleteRouteAction, saveRouteAction } from "@/lib/actions";
 import { AddressLink } from "@/components/address-link";
 import { fullAddress } from "@/lib/format";
+import { driveOrderAction } from "@/lib/drive-order-actions";
 import { nearestNeighbor } from "@/lib/geo";
 import { VisitDialog } from "@/components/visit-dialog";
 import { RouteCities } from "@/components/route-cities";
@@ -73,14 +74,18 @@ export function RouteDetail({ data, route }: { data: AppData; route: RouteView }
               className="rounded-full"
               disabled={pending}
               onClick={() => {
-                const ordered = nearestNeighbor(
-                  data.org.startLat != null && data.org.startLng != null ? { lat: data.org.startLat, lng: data.org.startLng } : null,
-                  route.stops.map((stop) => {
-                    const point = pointOf(stop);
-                    return { id: stop.householdId, lat: point?.lat ?? null, lng: point?.lng ?? null };
-                  }),
-                );
+                const from = data.org.startLat != null && data.org.startLng != null ? { lat: data.org.startLat, lng: data.org.startLng } : null;
+                const points = route.stops.map((stop) => {
+                  const point = pointOf(stop);
+                  return { id: stop.householdId, lat: point?.lat ?? null, lng: point?.lng ?? null };
+                });
                 start(async () => {
+                  // Drive-time order from Google when set up; straight-line nearest-first if not, or on any problem.
+                  let ordered = nearestNeighbor(from, points);
+                  try {
+                    const result = await driveOrderAction({ start: from, stops: points });
+                    if (result.source === "google" && result.ids.length === points.length) ordered = result.ids;
+                  } catch {}
                   const result = await saveRouteAction({ id: route.id, name: route.name, projectId: route.projectId ?? "", optimized: true, householdIds: ordered });
                   if (result.ok) router.refresh();
                 });

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.26
+_Updated Dec 4, 2026, 9:35 AM (New York time)._
+- **Routes can be ordered by real drive time (Google).** When a Google Maps key is set on the server (`GOOGLE_MAPS_API_KEY`, Routes API), Start route, Auto-order and Re-optimize order on a route, new routes built from picked contacts, and the Daily planner order stops by drive time instead of straight-line distance, and Start route shows "Ordered by drive time." Up to 25 stops per Google request; bigger routes are done in blocks of 26 (up to about 150 stops). With no key, or on any Google error or timeout, everything works exactly as before (straight-line order). The key stays on the server and is never sent to the browser. No key is set yet, so nothing changes today.
+
 ## 1.9.25
 _Updated Dec 4, 2026, 9:32 AM (New York time)._
 - **Saved routes skip contacts deferred for Chanukah.** A contact with Defer for Chanukah on is now left out of already-saved routes too: the stop list, stop count, miles, the route map, Auto-order, and Start route (so Google/Apple Maps also skip them). The stop stays on the route in the database and comes back on its own the day after Chanukah (Dec 13, 2026). Saving or re-ordering a route does not drop those stops.

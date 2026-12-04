@@ -16,6 +16,7 @@ import { OverlapBadge, RouteProjectSelect } from "@/components/route-project";
 import { useToast } from "@/components/toast";
 import { geocodeStartAction, saveRouteAction } from "@/lib/actions";
 import { driveMatrixAction } from "@/lib/osrm-actions";
+import { driveOrderAction } from "@/lib/drive-order-actions";
 import { addTripDayToPlannerAction } from "@/lib/planner-actions";
 import { googleParts } from "@/lib/google-links";
 import { miles } from "@/lib/geo";
@@ -29,7 +30,7 @@ const MapCanvas = dynamic(() => import("@/components/map-canvas").then((mod) => 
 const START_KEY = "cora.trip.start";
 type Start = Pt & { label: string };
 type Extra = { id: string; name: string; address: string; time: string; day: number; point: Pt | null };
-type DayPlan = { date: string; stops: TripStop[]; matrix: Matrix; times: DayTimes; sunset: number | null; timed: boolean; routeId?: string; plannerItems?: string[] };
+type DayPlan = { byDrive?: boolean; date: string; stops: TripStop[]; matrix: Matrix; times: DayTimes; sunset: number | null; timed: boolean; routeId?: string; plannerItems?: string[] };
 const MAX_DAYS = 14;
 const PLAN_KEY = "cora.trip.plan";
 /** Server actions can fail outright (network, or the app was updated while this page was open). */
@@ -147,9 +148,17 @@ export function PlanTrip({ data, plannerDates }: { data: AppData; plannerDates: 
   }
 
   async function buildDay(stops: TripStop[], dayIndex: number, from: Start): Promise<DayPlan> {
-    const ordered = orderDay(from, useTimes ? stops : stops.map((stop) => ({ ...stop, fixed: undefined })), back);
+    const plain = useTimes ? stops : stops.map((stop) => ({ ...stop, fixed: undefined }));
+    // Ask for a drive-time order of the contacts (Google, when set up on the server); the straight-line order is used if not, or on any problem.
+    let contactOrder: string[] | undefined;
+    let byDrive = false;
+    try {
+      const result = await driveOrderAction({ start: from, stops: plain.filter((stop) => stop.kind === "contact").map((stop) => ({ id: stop.id, lat: stop.lat, lng: stop.lng })), roundTrip: back });
+      if (result.source === "google") { contactOrder = result.ids; byDrive = true; }
+    } catch {}
+    const ordered = orderDay(from, plain, back, contactOrder);
     const { matrix, times, timed } = await timesFor(ordered, dayIndex, from);
-    return { date: dates[dayIndex]!, stops: ordered, matrix, times, timed, sunset: sunsetMinutes(dates[dayIndex]!, from) };
+    return { date: dates[dayIndex]!, stops: ordered, matrix, times, timed, sunset: sunsetMinutes(dates[dayIndex]!, from), byDrive };
   }
 
   function suggestName(stops: TripStop[], date: string, index: number) {
@@ -370,7 +379,7 @@ export function PlanTrip({ data, plannerDates }: { data: AppData; plannerDates: 
                   <div>
                     <h2 className="font-heading text-lg font-semibold">Day {index + 1} · {dayLabel(day.date)}</h2>
                     <p className="text-sm text-foreground">{day.timed ? <><strong>Leave {clock(day.times.leave)}</strong> · </> : null}{day.stops.length} stops · {day.times.miles} mi · {Math.floor(day.times.driveMinutes / 60)}h {day.times.driveMinutes % 60}m driving{day.timed ? ` · back ${day.times.back != null ? clock(day.times.back) : clock(day.times.end)}` : ""}</p>
-                    <p className="text-xs text-mutedink">{day.matrix.source === "osrm" ? "Drive times from OSRM road data" : "Drive times estimated (straight line × 1.3 at 40 mph)"}{day.sunset != null ? ` · Sunset ${clock(day.sunset)}` : ""}{afterSunset ? ` · ${afterSunset} stops after sunset` : ""}</p>
+                    <p className="text-xs text-mutedink">{day.byDrive ? "Ordered by drive time · " : ""}{day.matrix.source === "osrm" ? "Drive times from OSRM road data" : "Drive times estimated (straight line × 1.3 at 40 mph)"}{day.sunset != null ? ` · Sunset ${clock(day.sunset)}` : ""}{afterSunset ? ` · ${afterSunset} stops after sunset` : ""}</p>
                     {(day.timed ? day.times.warnings : []).map((warning) => <p key={warning} className="text-xs text-amber-700 dark:text-amber-300">{warning}</p>)}
                   </div>
                 </div>

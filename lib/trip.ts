@@ -45,10 +45,12 @@ export function splitByAngle(start: Pt, contacts: TripStop[], days: number): Tri
 }
 
 /** Order a day's contacts with the existing optimizer, then put each extra stop where it adds the least driving. */
-export function orderDay(start: Pt, stops: TripStop[], back: boolean): TripStop[] {
+export function orderDay(start: Pt, stops: TripStop[], back: boolean, contactOrder?: string[]): TripStop[] {
   const contacts = stops.filter((stop) => stop.kind === "contact");
   const byId = new Map(contacts.map((stop) => [stop.id, stop]));
-  const path = quickestOrder(start, contacts).map((id) => byId.get(id)!);
+  // A drive-time order from the server (Google) is used when it covers exactly these contacts; otherwise the straight-line optimizer.
+  const given = contactOrder && contactOrder.length === contacts.length && new Set(contactOrder).size === contacts.length && contactOrder.every((id) => byId.has(id)) ? contactOrder : null;
+  const path = (given ?? quickestOrder(start, contacts)).map((id) => byId.get(id)!);
   for (const extra of stops.filter((stop) => stop.kind === "extra")) {
     let best = path.length;
     let bestCost = Infinity;

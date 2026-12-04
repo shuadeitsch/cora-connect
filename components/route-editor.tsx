@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { cityKey, useContactFilters } from "@/components/contact-filters";
 import { saveRouteAction } from "@/lib/actions";
 import { nearestNeighbor } from "@/lib/geo";
+import { driveOrderAction } from "@/lib/drive-order-actions";
 import type { AppData, RouteView } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { overlapBadge, useOverlap } from "@/lib/route-overlap";
@@ -114,8 +115,19 @@ export function RouteEditor({
   }
   function reoptimize() {
     const start = data.org.startLat != null && data.org.startLng != null ? { lat: data.org.startLat, lng: data.org.startLng } : null;
-    setIds(nearestNeighbor(start, ids.map((id) => ({ id, lat: pointOf(id)?.lat ?? null, lng: pointOf(id)?.lng ?? null }))));
-    setOptimized(true);
+    const points = ids.map((id) => ({ id, lat: pointOf(id)?.lat ?? null, lng: pointOf(id)?.lng ?? null }));
+    const before = ids;
+    run(async () => {
+      // Drive-time order from Google when set up; straight-line nearest-first if not, or on any problem.
+      let next = nearestNeighbor(start, points);
+      try {
+        const result = await driveOrderAction({ start, stops: points });
+        if (result.source === "google" && result.ids.length === points.length) next = result.ids;
+      } catch {}
+      // Ignore the answer if stops were added or removed while it was working.
+      setIds((now) => (now.length === before.length && now.every((id, i) => id === before[i]) ? next : now));
+      setOptimized(true);
+    });
   }
   function save() {
     setError("");
@@ -152,7 +164,7 @@ export function RouteEditor({
       ) : null}
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium text-foreground">{ids.length} stop{ids.length === 1 ? "" : "s"}</p>
-        <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={reoptimize} disabled={ids.length < 2}>
+        <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={reoptimize} disabled={ids.length < 2 || pending}>
           <Shuffle className="size-4" /> Re-optimize order
         </Button>
       </div>

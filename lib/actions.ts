@@ -69,6 +69,7 @@ import { parseSummerMode, summerVisible } from "@/lib/contact-tags";
 import { getAppDataAll as getAppData, getCurrentUser } from "@/lib/session";
 import { geocodeMany, geocodeText } from "@/lib/geocode";
 import { nearestNeighbor } from "@/lib/geo";
+import { driveOrder } from "@/lib/drive-order";
 import {
   disconnectMessagingChannel,
   loadThreadMessages,
@@ -441,7 +442,7 @@ export async function geocodeContactsAction(ids: string[]) {
   return { ok: true as const, data: await geocodeMany(queries) };
 }
 
-/** Saves a new route from picked contacts, ordered nearest-first from the start point (looked-up points for contacts with no saved coordinates). */
+/** Saves a new route from picked contacts, ordered by drive time (Google, when configured) or nearest-first from the start point (looked-up points for contacts with no saved coordinates). */
 export async function buildRouteAction(input: { name: string; projectId: string; householdIds: string[] }) {
   const writable = await requireWritable();
   if (!writable.ok) return writable;
@@ -462,7 +463,8 @@ export async function buildRouteAction(input: { name: string; projectId: string;
     lng: household.lng ?? lookups[household.id]?.lng ?? null,
   }));
   const start = data.org.startLat != null && data.org.startLng != null ? { lat: data.org.startLat, lng: data.org.startLng } : null;
-  const ordered = nearestNeighbor(start, points);
+  // Real drive-time order from Google when a key is set; otherwise (or on any error) nearest-first as before.
+  const ordered = (await driveOrder(start, points)) ?? nearestNeighbor(start, points);
   return refresh(await saveRoute(user, { name: input.name, projectId: input.projectId, optimized: true, householdIds: ordered }));
 }
 
