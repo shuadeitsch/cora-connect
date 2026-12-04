@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.30
+_Updated Dec 4, 2026, 1:38 PM (New York time)._
+- **Offline mode made sturdier, especially on iPhone and iPad.** Tested in Safari's engine (WebKit) as an iPhone: opening the app with no internet from scratch, reloading offline, every main page offline, logging a visit offline, closing and reopening, weak signal, and syncing when signal returns with no duplicate visits.
+- Home Screen app: the app manifest has a fixed id and the Apple icon, with standalone/status-bar settings, so Add to Home Screen opens it as its own app. On iPhone and iPad Safari a short one-time note suggests adding it to the Home Screen for offline use (tap X to hide it for good). If the Home Screen icon has never been opened with internet, the offline page says to open it once with internet, because the icon keeps its own copy.
+- Visits waiting to sync are now kept in two places on the device (IndexedDB plus a backup copy), so losing one still keeps the visit. The app asks the browser to keep its saved data for good. If the phone clears the saved contacts anyway, the offline page says so clearly instead of showing a blank screen.
+- A new release can no longer leave someone offline with a broken app: each version saves its full offline copy (every page, script, style, font and icon) before it takes over, and the previous version's files are kept too. The old "wipe everything on a new version" step is gone.
+- Weak signal ("lie-fi"): if a page takes more than 10 seconds (in-app page changes: 15), the saved copy opens instead. Visit sends give up after 12 seconds and try again later.
+- Syncing doesn't rely on background sync (iPhone has none). It runs when the connection comes back, when the app is opened or switched back to, and on a timer that waits longer after each failed try (15 seconds up to 5 minutes).
+- Log visit fits on small phone screens: the window scrolls, so Save visit can always be reached.
+- No database change.
+
 ## 1.9.29
 _Updated Dec 4, 2026, 12:15 PM (New York time)._
 - **Offline mode.** Once Cora Connect has been opened with internet on a phone or Chromebook, it keeps working with no signal. The app opens offline (even from a new tab or a reload) and shows the data saved on the device: Contacts (with visit history), Home, Routes and route stops (with the stop visit history from 1.9.28), the Daily planner, the Pre-planner and Map pins. The saved copy refreshes on its own every few minutes while online. A small note under the top bar says "Offline · showing saved data".

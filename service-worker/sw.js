@@ -8,10 +8,14 @@ const PRECACHE = [
   "/manifest.webmanifest",
   "/brand/cora-logo.png",
   "/brand/cora-connect-logo.png",
+  "/770-bg-mobile.webp",
+  "/770-bg.webp",
 ];
 
 // Offline mode: how long a page may take before the saved copy is shown instead (weak rural signal).
-const NAV_TIMEOUT_MS = 15000;
+const NAV_TIMEOUT_MS = 10000;
+// In-app page changes (Next.js RSC requests): a bit longer, then the browser falls back to a full page load (and so to the saved copy).
+const RSC_TIMEOUT_MS = 15000;
 const ASSET = /\/_next\/static\/[^"'\s)\\<>]+/g;
 const LAZY = /static\/chunks\/[\w.-]+\.(?:js|css)/g;
 
@@ -68,27 +72,65 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(SHELL)
-      .then((cache) =>
-        Promise.all(PRECACHE.map((url) => cache.add(url).catch(() => undefined))).then(() => precacheOfflineApp(cache).catch(() => undefined)),
-      )
+      .then(async (cache) => {
+        await Promise.all(PRECACHE.map((url) => cache.add(url).catch(() => undefined)));
+        await precacheOfflineApp(cache);
+        // Don't take over until this version's offline copy is complete; otherwise keep the old one working.
+        if (!(await cache.match("/offline"))) throw new Error("Offline copy incomplete");
+      })
       .then(() => self.skipWaiting()),
   );
 });
 
+// The version before this one is kept too, so a page still open from it can load its chunks offline.
+const META = "cora-sw-meta";
+
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== SHELL).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim()),
+    (async () => {
+      const meta = await caches.open(META);
+      const last = await meta.match("/__active");
+      const previous = last ? await last.text() : "";
+      const keep = new Set([SHELL, META, previous]);
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((key) => !keep.has(key)).map((key) => caches.delete(key)));
+      await meta.put("/__active", new Response(SHELL));
+      await self.clients.claim();
+    })(),
   );
 });
+
+/** A friendly page when even the saved copy is missing (the phone cleared it). */
+function missingCopyPage() {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Cora Connect</title>
+<style>body{font-family:-apple-system,system-ui,sans-serif;background:#f3efe8;color:#12110f;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px}main{max-width:420px;background:#fff;border-radius:24px;padding:28px}h1{font-size:24px;margin:0 0 8px}p{color:#555;font-size:15px;line-height:1.45}button{margin-top:12px;height:44px;border:0;border-radius:22px;padding:0 20px;background:#0f766e;color:#fff;font-size:15px}</style></head>
+<body><main><h1>You're offline</h1><p>Cora Connect's saved copy isn't on this device right now (the phone may have cleared it to free up space). Visits waiting to sync are kept separately.</p><p>Open Cora Connect once with internet and it saves everything again.</p><button onclick="location.reload()">Try again</button></main></body></html>`;
+  return new Response(html, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+/** Network, but give up after NAV_TIMEOUT_MS so weak signal falls back to the saved copy. */
+function fetchWithTimeout(request, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    fetch(request, { cache: "no-store" }).then(
+      (response) => {
+        clearTimeout(timer);
+        resolve(response);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 
 function isStaticAsset(url) {
   return (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/") ||
     url.pathname.startsWith("/brand/") ||
+    url.pathname.startsWith("/770-bg") ||
     url.pathname === "/icon.svg" ||
     url.pathname === "/manifest.webmanifest"
   );
@@ -117,27 +159,28 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/auth/")) return;
-  if (url.searchParams.has("_rsc") || request.headers.has("RSC") || request.headers.has("Next-Router-Prefetch")) return;
+  if (request.headers.has("Next-Router-Prefetch")) return;
+  if (url.searchParams.has("_rsc") || request.headers.has("RSC")) {
+    // Weak signal: don't let an in-app page change hang forever.
+    event.respondWith(fetchWithTimeout(request, RSC_TIMEOUT_MS).catch(() => Response.error()));
+    return;
+  }
 
   if (request.mode === "navigate") {
+    if (url.pathname.startsWith("/api/")) return;
+    if (url.pathname === "/offline") {
+      // The saved copy is fixed per version: open it straight away, no waiting on a weak connection.
+      event.respondWith(
+        caches.open(SHELL).then((cache) => cache.match("/offline", { ignoreSearch: true })).then((hit) => hit || fetchWithTimeout(request, NAV_TIMEOUT_MS)).catch(async () => (await caches.match("/offline", { ignoreSearch: true })) || missingCopyPage()),
+      );
+      return;
+    }
     event.respondWith(
-      new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("timeout")), NAV_TIMEOUT_MS);
-        fetch(request, { cache: "no-store" }).then(
-          (response) => {
-            clearTimeout(timer);
-            resolve(response);
-          },
-          (error) => {
-            clearTimeout(timer);
-            reject(error);
-          },
-        );
-      }).catch(async () => {
-        // No connection: open the saved copy of the app, which shows the data kept on this device.
-        const cache = await caches.open(SHELL);
-        const saved = await cache.match("/offline", { ignoreSearch: true });
-        if (!saved) return new Response("You're offline. Open Cora Connect once with internet so it can save your contacts.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      fetchWithTimeout(request, NAV_TIMEOUT_MS).catch(async () => {
+        // No connection (or it timed out): open the saved copy of the app, which shows the data kept on this device.
+        const current = await caches.open(SHELL);
+        const saved = (await current.match("/offline", { ignoreSearch: true })) || (await caches.match("/offline", { ignoreSearch: true }));
+        if (!saved) return missingCopyPage();
         if (url.pathname === "/offline") return saved;
         return Response.redirect(new URL(`/offline?to=${encodeURIComponent(url.pathname + url.search)}`, self.location.origin).href, 302);
       }),
@@ -147,16 +190,17 @@ self.addEventListener("fetch", (event) => {
 
   if (!isStaticAsset(url)) return;
 
+  // Chunks are content-hashed: any version's cached copy is the right file.
   event.respondWith(
-    caches.open(SHELL).then(async (cache) => {
-      const cached = await cache.match(request);
-      const fresh = fetch(request)
-        .then((response) => {
-          if (response.ok) cache.put(request, response.clone());
-          return response;
-        })
-        .catch(() => cached);
-      return cached || fresh;
+    caches.open(SHELL).then((current) => current.match(request)).then((hit) => hit || caches.match(request)).then((cached) => {
+      if (cached) return cached;
+      return fetch(request).then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(SHELL).then((cache) => cache.put(request, copy)).catch(() => undefined);
+        }
+        return response;
+      });
     }),
   );
 });

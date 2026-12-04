@@ -37,7 +37,16 @@ export interface OfflineState {
 const SNAPSHOT_KEY = "current";
 const SNAPSHOT_MIN_AGE_MS = 5 * 60 * 1000;
 const SNAPSHOT_EVERY_MS = 10 * 60 * 1000;
-const RETRY_EVERY_MS = 30 * 1000;
+/** Retry waiting visits: 15 s, then doubling after each failed round, up to 5 min. Reset when the connection comes back. */
+const RETRY_BASE_MS = 15 * 1000;
+const RETRY_MAX_MS = 5 * 60 * 1000;
+/** A request that hangs this long on weak signal ("lie-fi") counts as offline. */
+const SEND_TIMEOUT_MS = 12 * 1000;
+const SNAPSHOT_TIMEOUT_MS = 45 * 1000;
+/** Backup copy of waiting visits, in case the browser drops IndexedDB. */
+const QUEUE_MIRROR_KEY = "cora-offline-queue-v1";
+/** Remembers that a saved copy existed, so a copy the phone cleared can be told apart from "never saved". */
+const SAVED_MARK_KEY = "cora-offline-saved";
 
 const initial: OfflineState = { online: true, userId: null, queue: [], syncing: false, needsSignIn: false, syncedAt: 0, snapshotAt: null };
 let state: OfflineState = initial;
@@ -47,6 +56,8 @@ let started = false;
 let snapshotsEnabled = true;
 let syncing: Promise<void> | null = null;
 let refreshing: Promise<void> | null = null;
+let retryFailures = 0;
+let nextRetryAt = 0;
 
 function set(patch: Partial<OfflineState>) {
   state = { ...state, ...patch };
@@ -95,17 +106,48 @@ export function newClientId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-async function readQueue(): Promise<QueuedVisit[]> {
-  if (!idbAvailable()) return state.queue;
+function readMirror(): QueuedVisit[] {
   try {
-    return await idbAll<QueuedVisit>(QUEUE);
+    const raw = window.localStorage.getItem(QUEUE_MIRROR_KEY);
+    const list = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(list) ? (list.filter((item) => item && typeof item === "object" && isClientId((item as QueuedVisit).clientId)) as QueuedVisit[]) : [];
   } catch {
-    return state.queue;
+    return [];
   }
+}
+
+function writeMirror(next: QueuedVisit[]) {
+  try {
+    if (next.length) window.localStorage.setItem(QUEUE_MIRROR_KEY, JSON.stringify(next));
+    else window.localStorage.removeItem(QUEUE_MIRROR_KEY);
+  } catch {
+    // Storage full or blocked: IndexedDB still has it.
+  }
+}
+
+/** Waiting visits from IndexedDB and the localStorage backup together (newest edit wins), so neither store losing them loses a visit. */
+async function readQueue(): Promise<QueuedVisit[]> {
+  let fromDb: QueuedVisit[] = [];
+  let dbOk = false;
+  if (idbAvailable()) {
+    try {
+      fromDb = await idbAll<QueuedVisit>(QUEUE);
+      dbOk = true;
+    } catch {
+      dbOk = false;
+    }
+  }
+  const byId = new Map<string, QueuedVisit>();
+  for (const entry of [...(dbOk ? [] : state.queue), ...fromDb, ...readMirror()]) {
+    const prior = byId.get(entry.clientId);
+    if (!prior || entry.updatedAt > prior.updatedAt) byId.set(entry.clientId, entry);
+  }
+  return [...byId.values()];
 }
 
 async function writeQueue(next: QueuedVisit[]) {
   set({ queue: next });
+  writeMirror(next);
   if (!idbAvailable()) return;
   await idbReplaceAll(QUEUE, next).catch(() => undefined);
 }
@@ -131,7 +173,7 @@ export function isQueuedVisit(id: string | undefined) {
 
 async function sendOne(entry: QueuedVisit): Promise<SendResult> {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 20000);
+  const timer = window.setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
   try {
     const response = await fetch("/api/offline/visits", {
       method: "POST",
@@ -193,6 +235,10 @@ export function syncNow(options: { includeFailed?: boolean } = {}): Promise<void
       }
       await writeQueue(finalQueue);
       set({ needsSignIn: outcome.stoppedForAuth, syncedAt: outcome.sent.length ? Date.now() : state.syncedAt });
+      const stillWaiting = finalQueue.some((entry) => entry.userId === userId && entry.state === "pending");
+      if (!stillWaiting || outcome.sent.length) retryFailures = 0;
+      else retryFailures += 1;
+      nextRetryAt = Date.now() + Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** retryFailures);
       if (outcome.sent.length) {
         for (const listener of syncedListeners) listener(outcome.sent.length);
         void refreshSnapshot(true);
@@ -234,7 +280,9 @@ export function refreshSnapshot(force = false): Promise<void> {
     try {
       if (!snapshotsEnabled || isOffline() || !idbAvailable()) return;
       if (!force && state.snapshotAt && Date.now() - Date.parse(state.snapshotAt) < SNAPSHOT_MIN_AGE_MS) return;
-      const response = await fetch("/api/offline/snapshot", { credentials: "same-origin", cache: "no-store", redirect: "manual" });
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), SNAPSHOT_TIMEOUT_MS);
+      const response = await fetch("/api/offline/snapshot", { credentials: "same-origin", cache: "no-store", redirect: "manual", signal: controller.signal }).finally(() => window.clearTimeout(timer));
       if (response.type === "opaqueredirect" || response.status === 401) {
         // Signed out: nothing of the old account stays on the device (waiting visits do, for when he signs in again).
         await clearOfflineData();
@@ -254,6 +302,7 @@ export function refreshSnapshot(force = false): Promise<void> {
       };
       // Only one account's data is ever kept on a device.
       await idbReplace(SNAPSHOT, snapshot, SNAPSHOT_KEY);
+      markSaved(snapshot.userId, snapshot.savedAt);
       set({ snapshotAt: snapshot.savedAt });
     } catch {
       // Try again on the next round.
@@ -267,8 +316,44 @@ export function refreshSnapshot(force = false): Promise<void> {
 /** Sign-out: remove the saved copy of the account's data. Waiting visits stay for when the same person signs in. */
 export async function clearOfflineData() {
   set({ snapshotAt: null });
+  try {
+    window.localStorage.removeItem(SAVED_MARK_KEY);
+  } catch {
+    // ignore
+  }
   if (!idbAvailable()) return;
   await idbClear(SNAPSHOT).catch(() => undefined);
+}
+
+function markSaved(userId: string, savedAt: string) {
+  try {
+    window.localStorage.setItem(SAVED_MARK_KEY, JSON.stringify({ userId, savedAt }));
+  } catch {
+    // ignore
+  }
+}
+
+/** A saved copy existed on this device but is gone now (the phone cleared it, e.g. low storage). */
+export function savedCopyWasCleared(): { savedAt: string } | null {
+  try {
+    const raw = window.localStorage.getItem(SAVED_MARK_KEY);
+    if (!raw) return null;
+    const mark = JSON.parse(raw) as { savedAt?: string };
+    return typeof mark.savedAt === "string" ? { savedAt: mark.savedAt } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Ask the browser to keep saved data even when space runs low. Returns whether it agreed. */
+export async function askPersistentStorage(): Promise<boolean> {
+  try {
+    if (!navigator.storage?.persist) return false;
+    if (await navigator.storage.persisted?.()) return true;
+    return await navigator.storage.persist();
+  } catch {
+    return false;
+  }
 }
 
 /** Start offline mode for the signed-in person (once per page). */
@@ -281,35 +366,41 @@ export function startOffline(userId: string, options: { saveSnapshots: boolean; 
     set({ queue: await readQueue() });
     const snap = await loadSnapshot();
     if (snap && snap.userId !== userId && !options.offlineView) await clearOfflineData();
-    else if (snap) set({ snapshotAt: snap.savedAt });
+    else if (snap) {
+      set({ snapshotAt: snap.savedAt });
+      markSaved(snap.userId, snap.savedAt);
+    }
     if (!isOffline()) {
       void syncNow();
       if (!options.offlineView) void refreshSnapshot();
     }
-    try {
-      await navigator.storage?.persist?.();
-    } catch {
-      // Best effort: asks the browser not to evict saved data.
-    }
+    await askPersistentStorage();
   })();
-  const onOnline = () => {
-    set({ online: true });
-    void syncNow();
-    void refreshSnapshot();
-  };
-  const onOffline = () => set({ online: false });
-  const onVisible = () => {
-    if (document.visibilityState !== "visible") return;
+  const wake = () => {
     set({ online: !isOffline() });
     void syncNow();
     void refreshSnapshot();
   };
+  const onOnline = () => {
+    retryFailures = 0;
+    nextRetryAt = 0;
+    wake();
+  };
+  const onOffline = () => set({ online: false });
+  // iPhone has no background sync: try whenever the app comes to the front (switching back, unlocking, reopening from the Home Screen).
+  const onVisible = () => {
+    if (document.visibilityState === "visible") wake();
+  };
+  const onShow = () => wake();
   window.addEventListener("online", onOnline);
   window.addEventListener("offline", onOffline);
+  window.addEventListener("focus", onShow);
+  window.addEventListener("pageshow", onShow);
   document.addEventListener("visibilitychange", onVisible);
   const retry = window.setInterval(() => {
+    if (document.visibilityState !== "visible" || Date.now() < nextRetryAt) return;
     if (pendingFor(state).some((entry) => entry.state === "pending")) void syncNow();
-  }, RETRY_EVERY_MS);
+  }, 5000);
   const snap = window.setInterval(() => {
     if (document.visibilityState === "visible") void refreshSnapshot();
   }, SNAPSHOT_EVERY_MS);
@@ -317,6 +408,8 @@ export function startOffline(userId: string, options: { saveSnapshots: boolean; 
     started = false;
     window.removeEventListener("online", onOnline);
     window.removeEventListener("offline", onOffline);
+    window.removeEventListener("focus", onShow);
+    window.removeEventListener("pageshow", onShow);
     document.removeEventListener("visibilitychange", onVisible);
     window.clearInterval(retry);
     window.clearInterval(snap);

@@ -54,7 +54,7 @@ export function VisitDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-heading text-foreground">{form.id ? "Edit visit" : "Log visit"}</DialogTitle>
         </DialogHeader>

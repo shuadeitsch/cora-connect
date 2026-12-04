@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
-import { hasUnsavedEdits } from "@/lib/app-update";
 
-const IOS_KEY = "outreach-ios-install-hint";
+/** v2: the offline-use hint (1.9.30) shows once more even to people who saw the old one. */
+const IOS_KEY = "cora-ios-offline-hint-v2";
 const DISMISS_KEY = "outreach-install-dismissed";
 
 type BeforeInstall = Event & {
@@ -17,9 +17,11 @@ function standalone() {
   return window.matchMedia("(display-mode: standalone)").matches || ("standalone" in navigator && Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
 }
 
-function iphoneSafari() {
+/** iPhone or iPad in Safari (iPadOS reports itself as a Mac with touch). */
+function appleSafari() {
   const ua = navigator.userAgent;
-  return /iPhone/.test(ua) && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  const apple = /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
+  return apple && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
 }
 
 export function Pwa() {
@@ -32,23 +34,18 @@ export function Pwa() {
     const build = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
     async function registerWorker() {
       if (!("serviceWorker" in navigator)) return;
-      const stored = window.localStorage.getItem("cora-sw-build");
-      if (stored && stored !== build && !hasUnsavedEdits()) {
-        const registrations = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(registrations.map((registration) => registration.unregister()));
-        if ("caches" in window) {
-          const keys = await caches.keys();
-          await Promise.all(keys.map((key) => caches.delete(key)));
-        }
-        window.localStorage.setItem("cora-sw-build", build);
-        window.location.reload();
-        return;
-      }
+      // A new deploy installs its own versioned offline copy next to the old one and takes over only when it's complete,
+      // so nothing is wiped here (wiping on a version change could leave someone offline with no saved app).
       window.localStorage.setItem("cora-sw-build", build);
-      await navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+      // Offline with a worker already in charge: nothing to check (iPhone logs an error for an update check with no signal).
+      if (!navigator.onLine && navigator.serviceWorker.controller) return;
+      const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => null);
+      if (registration && navigator.onLine) void registration.update().catch(() => undefined);
     }
     void registerWorker();
     if (standalone()) return;
+    // Shown until dismissed (once): the Home Screen app is the most reliable way to use Cora Connect offline on iPhone.
+    if (appleSafari() && window.localStorage.getItem(IOS_KEY) !== "1") setIosHint(true);
     if (window.localStorage.getItem(DISMISS_KEY) === "1") return;
 
     function onPrompt(event: Event) {
@@ -62,10 +59,6 @@ export function Pwa() {
     }
     window.addEventListener("appinstalled", onInstalled);
 
-    if (iphoneSafari() && window.localStorage.getItem(IOS_KEY) !== "1") {
-      window.localStorage.setItem(IOS_KEY, "1");
-      setIosHint(true);
-    }
 
     return () => {
       window.removeEventListener("beforeinstallprompt", onPrompt);
@@ -97,7 +90,9 @@ export function Pwa() {
           Install app
         </button>
       ) : (
-        <p className="flex-1 py-1">Tap Share → Add to Home Screen</p>
+        <p className="flex-1 py-1">
+          For offline use, add Cora Connect to your Home Screen: tap Share, then Add to Home Screen. Open it from the icon once with internet.
+        </p>
       )}
       <button
         type="button"

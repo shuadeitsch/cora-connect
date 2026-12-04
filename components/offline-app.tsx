@@ -11,7 +11,7 @@ import { PlannerView } from "@/components/planner-view";
 import { PreplannerHome } from "@/components/preplanner-home";
 import { MapView } from "@/components/map-view";
 import { mergePendingVisits } from "@/lib/offline/core";
-import { loadSnapshot, useOffline, type OfflineSnapshot } from "@/lib/offline/client";
+import { isOffline, loadSnapshot, refreshSnapshot, savedCopyWasCleared, useOffline, type OfflineSnapshot } from "@/lib/offline/client";
 import { labeledVisitNotes } from "@/lib/visit-notes";
 import { formatMedium } from "@/lib/format";
 import type { AppData } from "@/lib/types";
@@ -124,7 +124,15 @@ export function OfflineApp() {
 
   useEffect(() => {
     const target = safeTarget(new URLSearchParams(window.location.search).get("to"));
-    void loadSnapshot().then((snapshot) => {
+    void (async () => {
+      let snapshot = await loadSnapshot();
+      // Signal but nothing saved yet (first open of a Home Screen app, or a slow page): try to save a copy now.
+      if (!snapshot && !isOffline()) {
+        await refreshSnapshot(true);
+        snapshot = await loadSnapshot();
+      }
+      return snapshot;
+    })().then((snapshot) => {
       if (snapshot) {
         // Show the page's own address, so a reload once back online opens the real page.
         try {
@@ -149,14 +157,23 @@ export function OfflineApp() {
   }
 
   if (!loaded.snapshot || !data) {
+    const cleared = savedCopyWasCleared();
+    const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
     return (
       <div className="safe-page min-app-frame flex items-center justify-center px-4 py-12">
         <div className="glass w-full max-w-md rounded-3xl p-6 sm:p-8">
           <Logo />
           <h1 className="mt-6 font-heading text-3xl font-semibold text-foreground">You&apos;re offline</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Nothing is saved on this device yet. Open Cora Connect once while you have internet and it saves your contacts here for next time.
-          </p>
+          {cleared ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              The contacts saved on this device were cleared by the {apple ? "iPhone" : "browser"} (this can happen when storage is low or the app hasn&apos;t been opened for a while). Visits waiting to sync are still kept. Open Cora Connect once with internet to save your contacts again.
+            </p>
+          ) : (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Nothing is saved on this device yet. Open Cora Connect once while you have internet and it saves your contacts here for next time.
+              {apple ? " On iPhone, open it from the Home Screen icon once with internet too, since the icon keeps its own copy." : ""}
+            </p>
+          )}
           <button type="button" onClick={() => window.location.reload()} className="mt-6 inline-flex h-11 items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground">
             Try again
           </button>
