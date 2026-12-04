@@ -1,5 +1,6 @@
 "use client";
 
+import { isOffline, OFFLINE_TEXTING } from "@/lib/offline/client";
 import { isDeferred } from "@/lib/defer";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { usePractice } from "@/components/practice-provider";
@@ -358,6 +359,11 @@ export function MessageCampaignWizard({
                       };
                     });
                     // The server sends them one by one, so closing this window doesn't stop the send.
+                    if (isOffline()) {
+                      setError(OFFLINE_TEXTING);
+                      setStep("confirm");
+                      return;
+                    }
                     const started = await startBulkSend(`${state && state !== "ALL" ? `${state} · ` : ""}${sendCounts.join(", ")}`, items);
                     if (!started.ok) {
                       setError(started.error);

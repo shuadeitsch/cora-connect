@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.29
+_Updated Dec 4, 2026, 12:15 PM (New York time)._
+- **Offline mode.** Once Cora Connect has been opened with internet on a phone or Chromebook, it keeps working with no signal. The app opens offline (even from a new tab or a reload) and shows the data saved on the device: Contacts (with visit history), Home, Routes and route stops (with the stop visit history from 1.9.28), the Daily planner, the Pre-planner and Map pins. The saved copy refreshes on its own every few minutes while online. A small note under the top bar says "Offline · showing saved data".
+- **Log visits offline.** Log visit works with no signal: the visit shows on the contact right away and the note reads "1 visit waiting to sync". When the connection comes back it syncs on its own (also on app open and every 30 seconds while any are waiting), then shows "Synced". Each visit gets its id on the device, so a retry or a dropped answer never makes a second visit. Editing a visit that is still waiting changes that same visit. If the sign-in ran out, the visits stay on the device and the note says "Sign in to sync"; the sign-in page also says how many are waiting. A visit the server won't accept (for example the contact is no longer yours) is kept with the reason, with Try again or Discard.
+- Offline, things that need internet say so instead of failing: texting and email sends, saving a new route order, signing out, and other server changes show a short "needs internet" note. Start route still works offline with the straight-line order, and Navigate / Maps links still open the Maps app.
+- Privacy: only what the signed-in person can already see is saved (same rules as the pages), only one account's data is kept on a device, and it is removed on sign-out. Waiting visits are only ever sent by the same person's sign-in.
+- No database change.
+
 ## 1.9.28
 _Updated Dec 4, 2026, 12:02 PM (New York time)._
 - **Visit history on routes.** Every person on a saved route now shows a short history line under the address: "Visited 3 times · last Nov 12, 2025, Very happy", or "Never visited". A newer Deferred visit is added to the line ("· deferred Dec 1, 2026"). Tap the line to see every past visit, newest first, with the date, the Visited season, Deferred if it was, the reaction, who visited and the notes. Visits with a blank Visited don't count.

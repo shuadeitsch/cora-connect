@@ -1,5 +1,6 @@
 "use client";
 
+import { isOffline, OFFLINE_TEXTING } from "@/lib/offline/client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -220,6 +221,10 @@ export function MessageInbox({
               const type = (active.channelType === "email_gmail" || active.channelType === "email_resend" || active.channelType === "sms_twilio" || active.channelType === "whatsapp_twilio")
                 ? active.channelType
                 : channelFamily(active.channelType) === "email" ? "email_resend" : channelFamily(active.channelType) === "whatsapp" ? "whatsapp_twilio" : "sms_twilio";
+              if (isOffline()) {
+                setError(OFFLINE_TEXTING);
+                return;
+              }
               const result = await sendCampaignMessageAction({
                 channelId: active.channelId ?? undefined,
                 type,

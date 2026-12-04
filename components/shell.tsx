@@ -43,6 +43,8 @@ import { CallProvider } from "@/components/call-provider";
 import { PracticeProvider } from "@/components/practice-provider";
 import { TutorialProvider } from "@/components/tutorial-tour";
 import { ReloadButton } from "@/components/reload-button";
+import { OfflineStatus, OfflineSync } from "@/components/offline-status";
+import { clearOfflineData, isOffline } from "@/lib/offline/client";
 import { VersionBadge } from "@/components/version-badge";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { applyTheme, isThemeId, THEME_KEY } from "@/lib/themes";
@@ -257,13 +259,26 @@ function SummerToggle({ mode }: { mode: SummerMode }) {
   );
 }
 
+/** Sign-out also removes the account's data saved on this device. Waiting visits stay until the same person signs in. */
+function signOutSubmit(event: React.FormEvent<HTMLFormElement>) {
+  if (isOffline()) {
+    event.preventDefault();
+    window.alert("Signing out needs internet. Try again when you're back online.");
+    return;
+  }
+  void clearOfflineData();
+}
+
 export function Shell({
   viewer,
   households,
   summerMode = "all",
+  offlineView = false,
   children,
 }: {
   viewer: Viewer;
+  /** Rendered from data saved on the device (no connection). */
+  offlineView?: boolean;
   summerMode?: SummerMode;
   /** Still passed by the layout; the bell is gone from the toolbar. */
   notifications?: AppNotificationView[];
@@ -367,6 +382,7 @@ export function Shell({
           <div className="flex w-fit max-w-full min-w-0 flex-wrap items-center gap-1">
             {showAdminChrome ? <VersionBadge /> : null}
             <ReloadButton />
+            <OfflineSync userId={viewer.id} saveSnapshots={!preview && !viewer.sandbox} offlineView={offlineView} />
           </div>
         </div>
         <button
@@ -407,19 +423,22 @@ export function Shell({
                   ))}
                 </>
               ) : null}
-              <form action={logoutAction}>
+              <form action={logoutAction} onSubmit={signOutSubmit}>
                 <button type="submit" className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 text-sm text-foreground hover:bg-muted"><LogOut className="size-4" /> Log out</button>
               </form>
             </PopoverContent>
           </Popover>
           <FeedbackButton preview={Boolean(preview)} />
-          <form action={logoutAction} className="hidden lg:block">
+          <form action={logoutAction} onSubmit={signOutSubmit} className="hidden lg:block">
             <button type="submit" aria-label="Log out" className="inline-flex size-11 items-center justify-center rounded-full text-foreground hover:bg-muted">
               <LogOut className="size-[18px]" />
             </button>
           </form>
         </div>
       </header>
+      <div className="flex justify-center px-3 pt-1.5 empty:hidden lg:justify-start lg:pl-[244px]">
+        <OfflineStatus offlineView={offlineView} />
+      </div>
       <div className="flex min-h-0 flex-1">
         <aside className="glass mx-3 my-3 hidden w-[220px] shrink-0 flex-col rounded-3xl py-4 lg:flex">
           <Link href="/dashboard" className="mb-3 block w-full px-2">

@@ -1,5 +1,6 @@
 "use client";
 
+import { isOffline, OFFLINE_NEEDS_INTERNET } from "@/lib/offline/client";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { usePractice } from "@/components/practice-provider";
 import { Notice } from "@/components/page-header";
@@ -104,6 +105,10 @@ export function CrmEmailWizard({
     setResults([]);
     const out: Result[] = [];
     for (const draft of drafts) {
+      if (isOffline()) {
+        setError(OFFLINE_NEEDS_INTERNET);
+        return;
+      }
       const result = await sendOutreachEmailAction({
         method,
         fromAddress,

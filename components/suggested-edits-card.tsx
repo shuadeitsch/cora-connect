@@ -1,5 +1,6 @@
 "use client";
 
+import { isOffline } from "@/lib/offline/client";
 import { useEffect, useState, useTransition } from "react";
 import {
   approveSuggestionAction,
@@ -17,6 +18,8 @@ export function SuggestedEditsCard({ state = "ALL" }: { state?: string }) {
   const [, start] = useTransition();
 
   function load() {
+    // Offline: this list needs internet; leave the card empty instead of failing the page.
+    if (isOffline()) return;
     start(async () => {
       const result = await listPendingSuggestionsAction(state);
       if (!result.ok) {

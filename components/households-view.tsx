@@ -33,6 +33,7 @@ import { Pager } from "@/components/pager";
 import { Notice, PageHeader } from "@/components/page-header";
 import { useToast } from "@/components/toast";
 import { VisitDialog } from "@/components/visit-dialog";
+import { useWithPendingVisits } from "@/components/offline-status";
 import { VisitActivityBadges, VisitActivityPicker } from "@/components/visit-activity-picker";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
@@ -122,7 +123,9 @@ export function HouseholdsView({
   const toast = useToast();
   const announce = useUndoToast();
   const practice = usePractice();
-  const live = practice.mergeData(data);
+  // Visits logged offline show right away, before they sync.
+  const withPending = useWithPendingVisits(data);
+  const live = practice.mergeData(withPending);
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"cards" | "table">("cards");
   const [gone, setGone] = useState<string[]>([]);

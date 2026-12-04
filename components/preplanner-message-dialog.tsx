@@ -1,5 +1,6 @@
 "use client";
 
+import { isOffline, OFFLINE_TEXTING } from "@/lib/offline/client";
 import { isDeferred } from "@/lib/defer";
 import { fillTemplateBody, templateVarKeys, townFromCity, visitWhenFromScheduled } from "@/lib/whatsapp-vars";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -436,6 +437,10 @@ export function PreplannerMessageDialog({
       });
       // The server sends them one by one; the dialog (and the tracker on every page) just shows progress.
       const label = `${items.length} ${sendNoun}`;
+      if (isOffline()) {
+        setError(OFFLINE_TEXTING);
+        return;
+      }
       const started = await startBulkSend(label, items);
       if (!started.ok) {
         setError(started.error);

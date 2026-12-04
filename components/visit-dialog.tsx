@@ -13,6 +13,8 @@ import { deleteVisitAction, saveVisitAction } from "@/lib/actions";
 import { VISIT_REACTIONS } from "@/lib/constants";
 import { VisitActivityPicker } from "@/components/visit-activity-picker";
 import type { VisitInput } from "@/lib/types";
+import { useToast } from "@/components/toast";
+import { isNetworkError, isOffline, isQueuedVisit, newClientId, OFFLINE_NEEDS_INTERNET, queueVisit } from "@/lib/offline/client";
 
 const field = "h-9 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring/40";
 
@@ -30,6 +32,7 @@ export function VisitDialog({
   canDelete?: boolean;
 }) {
   const announce = useUndoToast();
+  const toast = useToast();
   const practice = usePractice();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
@@ -38,7 +41,9 @@ export function VisitDialog({
   useEffect(() => {
     if (!open) return;
     setError("");
-    setForm(initial ?? emptyVisit(households[0]?.id ?? ""));
+    const base = initial ?? emptyVisit(households[0]?.id ?? "");
+    // A new visit gets its id on the phone, so saving it twice (offline retry, flaky signal) never makes two visits.
+    setForm(base.id ? base : { ...base, clientId: newClientId() });
     // Reset only when the dialog opens or the edited visit changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initial?.id, initial?.householdId]);
@@ -64,7 +69,32 @@ export function VisitDialog({
                 announce({ ok: true }, form.id ? "Visit updated" : "Visit logged");
                 return;
               }
-              const result = await saveVisitAction(form);
+              const saveOnDevice = async () => {
+                try {
+                  await queueVisit(form);
+                } catch (queueError) {
+                  setError(queueError instanceof Error ? queueError.message : "Couldn't save the visit on this device.");
+                  return;
+                }
+                onOpenChange(false);
+                toast({ title: isOffline() ? "Visit saved on this device. It syncs when you're back online." : "Visit saved. Syncing…" });
+              };
+              // No connection, or a visit that is still only on this device: keep it here and sync later.
+              if (isOffline() || isQueuedVisit(form.id)) {
+                await saveOnDevice();
+                return;
+              }
+              let result: Awaited<ReturnType<typeof saveVisitAction>>;
+              try {
+                result = await saveVisitAction(form);
+              } catch (saveError) {
+                if (isNetworkError(saveError)) {
+                  await saveOnDevice();
+                  return;
+                }
+                setError(saveError instanceof Error ? saveError.message : "Could not save the visit.");
+                return;
+              }
               if (!result.ok) {
                 setError(result.error);
                 return;
@@ -133,6 +163,10 @@ export function VisitDialog({
                 disabled={pending}
                 onClick={() => {
                   if (!form.id) return;
+                  if (isOffline()) {
+                    setError(OFFLINE_NEEDS_INTERNET);
+                    return;
+                  }
                   start(async () => {
                     const result = await deleteVisitAction(form.id!);
                     if (!result.ok) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { isOffline } from "@/lib/offline/client";
 import { useEffect, useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
 import {
@@ -38,6 +39,8 @@ export function FeedbackCard() {
   const [, start] = useTransition();
 
   function load() {
+    // Offline: this list needs internet; leave the card empty instead of failing the page.
+    if (isOffline()) return;
     start(async () => {
       const result = await listFeedbackAction();
       if (!result.ok) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AuthCard, AuthErrorText } from "@/components/auth-card";
@@ -8,6 +8,7 @@ import { Notice } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { googleSignInAction, sendMagicLinkAction, signInAction } from "@/lib/actions";
+import { clearOfflineData, waitingCount } from "@/lib/offline/client";
 
 const ERRORS: Record<string, string> = {
   "no-invite": "That account is not on the team. Ask an admin to invite your email.",
@@ -22,6 +23,13 @@ export function LoginForm({ google, errorCode }: { google: boolean; errorCode: s
   const [info, setInfo] = useState("");
   const [pending, setPending] = useState(false);
   const router = useRouter();
+  const [waiting, setWaiting] = useState(0);
+
+  // Signed out: no account's saved data stays on this device. Visits logged offline stay until that person signs in.
+  useEffect(() => {
+    void clearOfflineData();
+    void waitingCount().then(setWaiting).catch(() => undefined);
+  }, []);
 
   async function signIn(event: FormEvent) {
     event.preventDefault();
@@ -65,6 +73,7 @@ export function LoginForm({ google, errorCode }: { google: boolean; errorCode: s
         </label>
         {error ? <Notice>{error}</Notice> : null}
         {info ? <Notice tone="ok">{info}</Notice> : null}
+        {waiting ? <p className="text-xs text-mutedink">{waiting === 1 ? "1 visit is" : `${waiting} visits are`} saved on this device. Sign in and {waiting === 1 ? "it syncs" : "they sync"} on {waiting === 1 ? "its" : "their"} own.</p> : null}
         <Button type="submit" disabled={pending} className="h-10 w-full rounded-full">
           {pending ? "Signing in…" : "Sign in"}
         </Button>

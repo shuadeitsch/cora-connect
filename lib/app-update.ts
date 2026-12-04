@@ -57,6 +57,11 @@ async function activateUpdatedWorker(registration: ServiceWorkerRegistration) {
 
 /** Check the service worker, drop stale caches, then reload this page from the network. */
 export async function refreshInstalledApp() {
+  // Offline: keep the saved app and data; just reload (the saved copy opens).
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    window.location.reload();
+    return;
+  }
   if ("serviceWorker" in navigator) {
     const registration = await navigator.serviceWorker.getRegistration();
     if (registration) {

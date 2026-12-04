@@ -578,6 +578,16 @@ export async function saveVisit(actor: User, input: VisitInput): Promise<ActionR
     const db = await loadDatabase();
     assert(input.householdId, "Choose a contact.");
     assert(canSeeHousehold(db, actor, input.householdId), "That household isn't on your routes.");
+    // Offline mode: a new visit logged on the phone carries a client id that becomes the visit id.
+    // If that visit is already saved (an earlier send got through), this is the same save again, not a second visit.
+    const clientId = !input.id && input.clientId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.clientId) ? input.clientId.toLowerCase() : "";
+    if (clientId) {
+      const already = db.visits.find((visit) => visit.id === clientId) ?? (db.contactVisits ?? []).find((visit) => visit.id === clientId);
+      if (already) {
+        assert(already.householdId === input.householdId, "That visit belongs to a different contact.");
+        return { ok: true, data: { id: clientId } };
+      }
+    }
     const date = input.visitDate.trim();
     if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Enter a visit date, or leave it blank.");
     const status = input.status ? parseStatus(input.status) : null;
@@ -629,7 +639,7 @@ export async function saveVisit(actor: User, input: VisitInput): Promise<ActionR
       ?? null;
     const activities = [...new Set((input.activities ?? []).map((item) => normalizeActivity(item)).filter(Boolean))];
     const visit: Visit = {
-      id: existing?.id ?? newId(),
+      id: existing?.id ?? (clientId || newId()),
       orgId: actor.orgId,
       householdId: input.householdId,
       visitorId: existing?.visitorId ?? actor.id,
@@ -666,7 +676,13 @@ export async function saveVisit(actor: User, input: VisitInput): Promise<ActionR
     };
     const undo: UndoPayload = existing ? { type: "replace-visit", visit: existing } : { type: "delete-visit", id: visit.id };
     if (isSupabaseMode()) {
-      await writeVisit(visit, !existing);
+      try {
+        await writeVisit(visit, !existing);
+      } catch (error) {
+        // Two sends of the same offline visit raced: the other one saved it.
+        if (clientId && /duplicate key|23505|already exists/i.test(error instanceof Error ? error.message : "")) return { ok: true, data: { id: visit.id } };
+        throw error;
+      }
       try {
         await writeContactVisit(history, !priorHistory);
       } catch (error) {

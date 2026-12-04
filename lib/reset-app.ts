@@ -1,4 +1,9 @@
 export async function resetApp() {
+  // Offline: clearing the saved app would leave nothing to open until there's internet again.
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    window.location.reload();
+    return;
+  }
   try {
     if ("serviceWorker" in navigator) {
       const registrations = await navigator.serviceWorker.getRegistrations();

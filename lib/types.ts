@@ -791,6 +791,8 @@ export interface VisitInput {
   /** Snapshot of who visited; auto-filled on insert when blank. */
   visitedBy?: string;
   activities?: string[];
+  /** Offline mode: a client-generated UUID for a new visit. It becomes the visit id, so a retried send never makes a second visit. */
+  clientId?: string;
 }
 
 export interface ContactSnapshot {

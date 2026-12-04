@@ -1,5 +1,7 @@
 "use client";
 
+import { useToast } from "@/components/toast";
+import { isOffline } from "@/lib/offline/client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useMapPoints } from "@/components/map-points";
@@ -25,6 +27,7 @@ const MapCanvas = dynamic(() => import("@/components/map-canvas").then((mod) => 
 
 export function RouteDetail({ data, route }: { data: AppData; route: RouteView }) {
   const router = useRouter();
+  const toast = useToast();
   const [pending, start] = useTransition();
   const { pointFor } = useMapPoints(data.households);
   const [starting, setStarting] = useState(false);
@@ -76,6 +79,10 @@ export function RouteDetail({ data, route }: { data: AppData; route: RouteView }
               className="rounded-full"
               disabled={pending}
               onClick={() => {
+                if (isOffline()) {
+                  toast({ title: "You're offline. Saving a new order needs internet. Start route still works.", tone: "error" });
+                  return;
+                }
                 const from = data.org.startLat != null && data.org.startLng != null ? { lat: data.org.startLat, lng: data.org.startLng } : null;
                 const points = route.stops.map((stop) => {
                   const point = pointOf(stop);
