@@ -11,6 +11,8 @@ import { driveOrderAction } from "@/lib/drive-order-actions";
 import { fullAddress } from "@/lib/format";
 import { dirLink } from "@/lib/google-links";
 import { quickestOrder } from "@/lib/geo";
+import { StopHistoryLine } from "@/components/stop-history";
+import type { StopHistory } from "@/lib/stop-history";
 import type { RouteStopView } from "@/lib/types";
 
 // Google's documented ?api=1 links keep only 9 waypoints (and 3 in phone browsers), dropping the
@@ -25,6 +27,7 @@ export function StartRoute({
   stops,
   pointOf,
   canSave,
+  historyFor,
   onOrder,
   onSave,
   onClose,
@@ -32,6 +35,7 @@ export function StartRoute({
   stops: RouteStopView[];
   pointOf: (stop: RouteStopView) => MapPoint | null;
   canSave: boolean;
+  historyFor?: (householdId: string) => StopHistory | null;
   onOrder: (ids: string[] | null) => void;
   onSave: (ids: string[]) => Promise<string | null>;
   onClose: () => void;
@@ -130,7 +134,10 @@ export function StartRoute({
             {ordered.map((stop, index) => (
               <li key={stop.householdId} className="flex gap-2 rounded-lg bg-background px-2 py-1.5">
                 <span className="w-5 shrink-0 font-semibold text-primary">{index + 1}</span>
-                <span className="min-w-0"><span className="font-medium text-foreground">{stop.name}</span> <span className="text-xs text-muted-foreground">{stop.city}</span></span>
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium text-foreground">{stop.name}</span> <span className="text-xs text-muted-foreground">{stop.city}</span>
+                  {historyFor ? <StopHistoryLine history={historyFor(stop.householdId)} className="mt-0.5" /> : null}
+                </span>
               </li>
             ))}
           </ol>

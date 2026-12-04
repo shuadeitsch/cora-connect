@@ -18,6 +18,7 @@ import { driveOrderAction } from "@/lib/drive-order-actions";
 import { nearestNeighbor } from "@/lib/geo";
 import { VisitDialog } from "@/components/visit-dialog";
 import { RouteCities } from "@/components/route-cities";
+import { StopHistoryLine, useStopHistory } from "@/components/stop-history";
 import type { AppData, RouteStopView, RouteView } from "@/lib/types";
 
 const MapCanvas = dynamic(() => import("@/components/map-canvas").then((mod) => mod.MapCanvas), { ssr: false });
@@ -34,6 +35,7 @@ export function RouteDetail({ data, route }: { data: AppData; route: RouteView }
   const routeKey = `${route.id}|${route.name}|${route.projectId ?? ""}`;
   const head = saved && saved.key === routeKey ? saved : { name: route.name, projectName: route.projectName };
   const [order, setOrder] = useState<string[] | null>(null);
+  const historyFor = useStopHistory(data);
   const pointOf = (stop: RouteStopView) => {
     const household = data.households.find((item) => item.id === stop.householdId);
     if (household) return pointFor(household);
@@ -131,6 +133,7 @@ export function RouteDetail({ data, route }: { data: AppData; route: RouteView }
             stops={route.stops}
             pointOf={pointOf}
             canSave={data.viewer.canCreateRoute}
+            historyFor={historyFor}
             onOrder={setOrder}
             onClose={() => setStarting(false)}
             onSave={async (ids) => {
@@ -148,6 +151,7 @@ export function RouteDetail({ data, route }: { data: AppData; route: RouteView }
               <p className="text-xs text-mutedink">
                 <AddressLink address={fullAddress(stop)} lat={stop.lat} lng={stop.lng} />
               </p>
+              <StopHistoryLine history={historyFor(stop.householdId)} />
               <div className="mt-2 flex gap-2">
                 <AddressLink address={fullAddress(stop)} lat={stop.lat} lng={stop.lng} label="Navigate" className="inline-flex items-center gap-1 text-xs text-link">
                   <Navigation className="size-3.5" /> Navigate

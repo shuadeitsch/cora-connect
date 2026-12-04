@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.28
+_Updated Dec 4, 2026, 12:02 PM (New York time)._
+- **Visit history on routes.** Every person on a saved route now shows a short history line under the address: "Visited 3 times · last Nov 12, 2025, Very happy", or "Never visited". A newer Deferred visit is added to the line ("· deferred Dec 1, 2026"). Tap the line to see every past visit, newest first, with the date, the Visited season, Deferred if it was, the reaction, who visited and the notes. Visits with a blank Visited don't count.
+- The same line shows on the Start route stop list, under each Requested visit on the Daily planner, and under a route on the Daily planner, behind a "Stops and visit history (N)" button.
+- For people who can message, a second line shows the latest text: "Last texted Dec 1", "Last texted Dec 2 · replied Nov 29", or "Replied Dec 1: “…”" with the start of the reply.
+- Fast: it uses the visits and conversations the page already loads, with no extra request per stop, and only shows what you're already allowed to see (state, history and messaging permissions).
+
 ## 1.9.27
 _Updated Dec 4, 2026, 11:28 AM (New York time)._
 - **Pre-planner: Google Maps routes work.** Each address on a Reached out or Confirmed visit opens a small menu for Google Maps, Apple Maps or Waze. "Route close by" under a mapped contact opens Google Maps from where you are to that person first, then everyone else on the list within 15 miles, closest first. Ticking entries shows a Google Maps route for the picked people too. Long routes come in parts of 10 stops (Part 1 of 2…), with one whole-route link on a computer, like Start route.

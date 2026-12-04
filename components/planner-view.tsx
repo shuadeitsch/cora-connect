@@ -1,6 +1,7 @@
 "use client";
 
 import { holidayLabels } from "@/lib/holidays";
+import { StopHistoryLine, useStopHistory } from "@/components/stop-history";
 import { RouteCities } from "@/components/route-cities";
 import { useToast } from "@/components/toast";
 
@@ -295,6 +296,7 @@ function RequestedVisitsStrip({
 }) {
   const practice = usePractice();
   const toast = useToast();
+  const historyFor = useStopHistory(data);
   const entries = (data.preplannerEntries ?? [])
     .filter((entry) => entry.stage === "confirmed" && entry.requestedDate === day.date && !entry.scheduledAt)
     .slice()
@@ -316,6 +318,7 @@ function RequestedVisitsStrip({
               <div className="min-w-0">
                 <p className="font-medium text-foreground">{household?.name ?? "Contact no longer on your list"}</p>
                 <p className="text-sm text-muted-foreground">{preplannerWhen(entry.requestedDate, entry.requestedTime)} · {reachedHowLabel(entry.reachedHow)}</p>
+                <StopHistoryLine history={historyFor(entry.householdId)} />
               </div>
               {canEdit ? (
                 <Button
@@ -629,6 +632,7 @@ function ItemRow({
         {route ? <p className="text-xs text-muted-foreground">{route.stopCount} stops</p> : null}
         {route ? <RouteCities stops={route.stops} /> : null}
         {route ? <RouteStartLinks route={route} /> : null}
+        {route && route.stops.length ? <RouteStopsHistory data={data} route={route} /> : null}
         {item.kind === "event" && item.address ? (
           <p className="mt-0.5 flex items-center gap-1 text-sm">
             <MapPin className="size-3.5 shrink-0 text-muted-foreground" />
@@ -669,4 +673,31 @@ function RouteStartLinks({ route }: { route: AppData["routes"][number] }) {
   if (!stops.length) return null;
   // Empty start: Google Maps starts from where you are. Long routes come in parts of 10 so no stop is dropped.
   return <GoogleRouteLinks stops={stops} className="mt-2" />;
+}
+
+/** Who's on the route and whether they were visited before; built only when opened. */
+function RouteStopsHistory({ data, route }: { data: AppData; route: AppData["routes"][number] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-2">
+      <button type="button" className="min-h-8 text-xs font-medium text-link" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Hide stops" : `Stops and visit history (${route.stops.length})`}
+      </button>
+      {open ? <RouteStopsHistoryList data={data} route={route} /> : null}
+    </div>
+  );
+}
+
+function RouteStopsHistoryList({ data, route }: { data: AppData; route: AppData["routes"][number] }) {
+  const historyFor = useStopHistory(data);
+  return (
+    <ol className="mt-1 space-y-1.5">
+      {route.stops.map((stop, index) => (
+        <li key={stop.householdId} className="rounded-lg bg-background/70 px-2 py-1.5 text-sm">
+          <span className="font-medium text-foreground">{index + 1}. {stop.name}</span> <span className="text-xs text-muted-foreground">{stop.city}</span>
+          <StopHistoryLine history={historyFor(stop.householdId)} className="mt-0.5" />
+        </li>
+      ))}
+    </ol>
+  );
 }
