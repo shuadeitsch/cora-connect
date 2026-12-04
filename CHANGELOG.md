@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.27
+_Updated Dec 4, 2026, 11:28 AM (New York time)._
+- **Pre-planner: Google Maps routes work.** Each address on a Reached out or Confirmed visit opens a small menu for Google Maps, Apple Maps or Waze. "Route close by" under a mapped contact opens Google Maps from where you are to that person first, then everyone else on the list within 15 miles, closest first. Ticking entries shows a Google Maps route for the picked people too. Long routes come in parts of 10 stops (Part 1 of 2…), with one whole-route link on a computer, like Start route.
+- **Daily planner: Google Maps keeps every stop.** A route's Google Maps button only opened the first 10 stops before, so the rest were quietly dropped. Long routes now show every part (Part 1 of 2: stops 1–10, Part 2…). Maps now starts from where you are, not at the first stop.
+- Plan a trip: Google Maps links use the contact's map coordinates when saved (more exact than the typed address), and the address otherwise. Start route now uses the same shared link builder, with no change in behavior.
+
 ## 1.9.26
 _Updated Dec 4, 2026, 9:35 AM (New York time)._
 - **Routes can be ordered by real drive time (Google).** When a Google Maps key is set on the server (`GOOGLE_MAPS_API_KEY`, Routes API), Start route, Auto-order and Re-optimize order on a route, new routes built from picked contacts, and the Daily planner order stops by drive time instead of straight-line distance, and Start route shows "Ordered by drive time." Up to 25 stops per Google request; bigger routes are done in blocks of 26 (up to about 150 stops). With no key, or on any Google error or timeout, everything works exactly as before (straight-line order). The key stays on the server and is never sent to the browser. No key is set yet, so nothing changes today.

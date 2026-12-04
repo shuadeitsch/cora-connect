@@ -6,7 +6,11 @@ import { CallsPanel } from "@/components/calls-panel";
 import { uniquePhones } from "@/lib/voice-shared";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { Pencil, Trash2 } from "lucide-react";
+import { MapPin, Pencil, Trash2 } from "lucide-react";
+import { AddressLink } from "@/components/address-link";
+import { GoogleRouteLinks } from "@/components/google-route-links";
+import { stopParam } from "@/lib/google-links";
+import { NEARBY_MILES, mappedRouteIds, nearbyRouteIds } from "@/lib/nearby-route";
 import { PreplannerDialog } from "@/components/preplanner-dialog";
 import { usePractice } from "@/components/practice-provider";
 import { Button } from "@/components/ui/button";
@@ -35,6 +39,7 @@ export function OutreachView({ data, activeState }: { data: AppData; activeState
   const [messaging, setMessaging] = useState(false);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [bulkConfirm, setBulkConfirm] = useState(false);
+  const [closeBy, setCloseBy] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const canChange = data.viewer.canEdit || data.viewer.canLogVisit;
   const canMessage = data.viewer.canMessage;
@@ -72,6 +77,14 @@ export function OutreachView({ data, activeState }: { data: AppData; activeState
 
   const checkedIds = shown.filter((entry) => checked[entry.id]).map((entry) => entry.id);
   const allChecked = shown.length > 0 && checkedIds.length === shown.length;
+  // Google Maps routes: picked entries, or everyone on this list close by one person. Coordinates when saved, else the address.
+  const shownHouses = [...new Map(shown.flatMap((entry) => { const house = byId.get(entry.householdId); return house ? [[house.id, house] as const] : []; })).values()];
+  const pointOfHouse = (house: HouseholdView) => ({ id: house.id, lat: house.lat, lng: house.lng });
+  const placesFor = (ids: string[]) => ids.map((id) => byId.get(id)).filter((house): house is HouseholdView => Boolean(house)).map((house) => stopParam(house)).filter(Boolean);
+  const checkedHouses = [...new Set(shown.filter((entry) => checked[entry.id]).map((entry) => entry.householdId))].map((id) => byId.get(id)).filter((house): house is HouseholdView => Boolean(house));
+  const checkedOrder = mappedRouteIds(checkedHouses.map(pointOfHouse));
+  const checkedRoute = placesFor([...checkedOrder, ...checkedHouses.filter((house) => !checkedOrder.includes(house.id)).map((house) => house.id)]);
+  const closeByIds = closeBy ? nearbyRouteIds(closeBy, shownHouses.map(pointOfHouse)) : [];
 
   return (
     <div>
@@ -131,6 +144,12 @@ export function OutreachView({ data, activeState }: { data: AppData; activeState
               <span>Select all ({shown.length})</span>
             </label>
             <span className="text-muted-foreground">{checkedIds.length} selected</span>
+            {checkedRoute.length ? (
+              <div className="basis-full">
+                <p className="mb-1 text-xs text-muted-foreground">Google Maps route for the {checkedRoute.length} picked, closest first, from where you are:</p>
+                <GoogleRouteLinks stops={checkedRoute} />
+              </div>
+            ) : null}
             {checkedIds.length ? (
               <Button type="button" variant="outline" className="ml-auto min-h-11 rounded-full text-red-600" disabled={pending} onClick={() => setBulkConfirm(true)}>
                 <Trash2 className="size-4" /> Remove {checkedIds.length} from pre-planner
@@ -171,7 +190,24 @@ export function OutreachView({ data, activeState }: { data: AppData; activeState
                       <p className="text-[13px] leading-snug text-foreground">Visit {preplannerWhen(entry.requestedDate, entry.requestedTime)}</p>
                     ) : null}
                     {projectName ? <p className="text-[13px] leading-snug text-muted-foreground">{projectName}</p> : null}
-                    {household?.address ? <p className="truncate text-[13px] leading-snug text-muted-foreground">{household.address}</p> : null}
+                    {household?.address ? (
+                      <p className="truncate text-[13px] leading-snug text-muted-foreground">
+                        <AddressLink address={household.address} lat={household.lat} lng={household.lng} className="text-link" />
+                      </p>
+                    ) : null}
+                    {household && household.lat != null && household.lng != null ? (
+                      <button type="button" className="mt-1 inline-flex min-h-9 items-center gap-1 text-[13px] font-medium text-link" onClick={() => setCloseBy(closeBy === household.id ? null : household.id)}>
+                        <MapPin className="size-3.5" /> {closeBy === household.id ? "Hide route close by" : "Route close by"}
+                      </button>
+                    ) : null}
+                    {household && closeBy === household.id ? (
+                      <div className="mt-1 grid gap-1">
+                        <p className="text-xs text-muted-foreground">
+                          {closeByIds.length > 1 ? `${household.name} first, then ${closeByIds.length - 1} more on this list within ${NEARBY_MILES} miles, closest first.` : `Nobody else on this list is within ${NEARBY_MILES} miles.`}
+                        </p>
+                        <GoogleRouteLinks stops={placesFor(closeByIds)} />
+                      </div>
+                    ) : null}
                     {household && canMessage && data.viewer.canViewContact ? (
                       <div className="mt-1 flex flex-wrap gap-1.5">
                         {uniquePhones(household).map((item) => (

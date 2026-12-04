@@ -9,6 +9,7 @@ import type { MapPoint } from "@/components/map-points";
 import { geocodeStartAction } from "@/lib/actions";
 import { driveOrderAction } from "@/lib/drive-order-actions";
 import { fullAddress } from "@/lib/format";
+import { dirLink } from "@/lib/google-links";
 import { quickestOrder } from "@/lib/geo";
 import type { RouteStopView } from "@/lib/types";
 
@@ -17,12 +18,6 @@ import type { RouteStopView } from "@/lib/types";
 // 10 stops per part (plus where the part starts), and one whole-route link up to 25 points for computers.
 const GOOGLE_LEG = 10;
 const GOOGLE_WHOLE_MAX = 25;
-const dirLink = (points: string[]) => {
-  const kept = points.filter((point, index) => point && point !== points[index - 1]);
-  // A single place means "go here from where I am": an empty start keeps it as the destination.
-  const path = (kept.length === 1 ? ["", ...kept] : kept).map((point) => encodeURIComponent(point).replace(/%20/g, "+"));
-  return `https://www.google.com/maps/dir/${path.join("/")}/data=!4m2!4m1!3e0`;
-};
 
 type Start = { lat: number; lng: number; param: string };
 

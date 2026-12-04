@@ -18,7 +18,7 @@ import { geocodeStartAction, saveRouteAction } from "@/lib/actions";
 import { driveMatrixAction } from "@/lib/osrm-actions";
 import { driveOrderAction } from "@/lib/drive-order-actions";
 import { addTripDayToPlannerAction } from "@/lib/planner-actions";
-import { googleParts } from "@/lib/google-links";
+import { googleParts, stopParam } from "@/lib/google-links";
 import { miles } from "@/lib/geo";
 import { overlapBadge, useOverlap, useRouteProject } from "@/lib/route-overlap";
 import { clock, orderDay, parseClock, scheduleDay, splitByAngle, sunsetMinutes, type DayTimes, type Matrix, type Pt, type TripStop } from "@/lib/trip";
@@ -371,7 +371,8 @@ export function PlanTrip({ data, plannerDates }: { data: AppData; plannerDates: 
             const pins: MapPin[] = day.stops.map((stop) => ({ id: stop.id, name: stop.name, address: stop.address, lat: stop.lat, lng: stop.lng, due: "ok", schedule: "", color: stop.kind === "extra" ? "#c026d3" : undefined, outcome: stop.kind === "contact" ? outcomes.get(stop.id)?.status : undefined }));
             const numbers = Object.fromEntries(day.stops.map((stop, i) => [stop.id, i + 1]));
             const line = [startPlace!, ...day.stops, ...(back ? [startPlace!] : [])].map((p) => ({ lat: p.lat, lng: p.lng }));
-            const links = googleParts(startPlace!.label, [...day.stops.map((stop) => stop.address), ...(back ? [startPlace!.label] : [])]);
+            const startParam = stopParam({ lat: startPlace!.lat, lng: startPlace!.lng }) || startPlace!.label;
+            const links = googleParts(startParam, [...day.stops.map((stop) => stopParam(stop)), ...(back ? [startParam] : [])]);
             const afterSunset = day.timed && day.sunset != null ? day.stops.filter((_, i) => day.times.arrivals[i]! > day.sunset!).length : 0;
             return (
               <section key={index} className="panel rounded-3xl p-4" aria-label={`Day ${index + 1}`}>

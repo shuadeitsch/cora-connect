@@ -9,7 +9,8 @@ import { createContext, useContext, useMemo, useState, useTransition } from "rea
 import { useRouter } from "next/navigation";
 import { CalendarPlus, Clock, MapPin, Pencil, Plus, Route as RouteIcon, Trash2, X } from "lucide-react";
 import { AddressLink } from "@/components/address-link";
-import { googleParts } from "@/lib/google-links";
+import { stopParam } from "@/lib/google-links";
+import { GoogleRouteLinks } from "@/components/google-route-links";
 import { Notice, PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -663,23 +664,9 @@ function ItemRow({
 }
 
 
-function place(stop: { name?: string; address?: string; street?: string; city?: string; state?: string; zip?: string; lat?: number | null; lng?: number | null }) {
-  if (stop.lat != null && stop.lng != null) return `${stop.lat},${stop.lng}`;
-  return [stop.address || stop.street, stop.city, stop.state, stop.zip, stop.name].filter(Boolean).join(", ");
-}
-
 function RouteStartLinks({ route }: { route: AppData["routes"][number] }) {
-  const stops = route.stops ?? [];
+  const stops = (route.stops ?? []).map((stop) => stopParam(stop)).filter(Boolean);
   if (!stops.length) return null;
-  const first = stops[0]!;
-  const stopAddrs = stops.map((s) => place(s));
-  const { parts } = googleParts("", stopAddrs);
-  const google = parts[0]?.url ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place(first))}`;
-  const apple = `https://maps.apple.com/?daddr=${encodeURIComponent(place(first))}&dirflg=d`;
-  return (
-    <p className="mt-1.5 flex flex-wrap gap-2 text-xs">
-      <a href={google} target="_blank" rel="noreferrer" className="rounded-full bg-accent px-2.5 py-1 font-medium text-foreground hover:underline">Google Maps</a>
-      <a href={apple} target="_blank" rel="noreferrer" className="rounded-full bg-accent px-2.5 py-1 font-medium text-foreground hover:underline">Apple Maps</a>
-    </p>
-  );
+  // Empty start: Google Maps starts from where you are. Long routes come in parts of 10 so no stop is dropped.
+  return <GoogleRouteLinks stops={stops} className="mt-2" />;
 }
