@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.31
+_Updated Dec 5, 2026, 6:59 PM (New York time)._
+- **Much faster pages.** The database permission checks were the main cause of slowness: every contact, person, visit, message and pre-planner row re-checked who you are and what state you cover, one row at a time. They now work out your visible contacts once per request. Same access rules exactly (each shliach still sees only his state, admins see everything they saw before), checked contact-by-contact for every account before going live. Database time for the main data went from about 0.2-2 seconds per table to 3-60 ms (admin: people 1.0 s to 28 ms, visits log 0.83 s to 59 ms, households 0.47 s to 13 ms; shliach: messages 2.1 s to 30 ms, households 1.5 s to 16 ms).
+- Page data now loads in parallel instead of about 20 requests one after another, and sign-in details load together.
+- Pages no longer download every text and email body just to know who was contacted (about 1.3 MB less per page for admins).
+- Offline mode: the saved copy refreshes when the phone is idle, a few seconds after the page settles, and at most every 10-15 minutes, so it no longer competes with the page you are opening. Logging a visit offline and syncing work the same.
+- **Loading feedback.** A thin bar moves across the top while a page is opening or something is saving. The button you tapped to save shows a small spinner and can't be tapped twice. Contacts, Routes, a route, the Daily planner, the Pre-planner (with its Inbox), the Map and Team show placeholder shapes while they load. Reduced-motion settings are respected.
+- Database: migration 071_rls_speed.sql (faster permission checks, same rules; 4 small indexes).
+
 ## 1.9.30
 _Updated Dec 4, 2026, 1:38 PM (New York time)._
 - **Offline mode made sturdier, especially on iPhone and iPad.** Tested in Safari's engine (WebKit) as an iPhone: opening the app with no internet from scratch, reloading offline, every main page offline, logging a visit offline, closing and reopening, weak signal, and syncing when signal returns with no duplicate visits.

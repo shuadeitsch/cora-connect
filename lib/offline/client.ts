@@ -35,8 +35,10 @@ export interface OfflineState {
 }
 
 const SNAPSHOT_KEY = "current";
-const SNAPSHOT_MIN_AGE_MS = 5 * 60 * 1000;
-const SNAPSHOT_EVERY_MS = 10 * 60 * 1000;
+const SNAPSHOT_MIN_AGE_MS = 10 * 60 * 1000;
+const SNAPSHOT_EVERY_MS = 15 * 60 * 1000;
+/** Background saves wait until the page has finished loading and the phone is idle, so they never compete with what he is looking at. */
+const SNAPSHOT_IDLE_DELAY_MS = 4000;
 /** Retry waiting visits: 15 s, then doubling after each failed round, up to 5 min. Reset when the connection comes back. */
 const RETRY_BASE_MS = 15 * 1000;
 const RETRY_MAX_MS = 5 * 60 * 1000;
@@ -273,6 +275,23 @@ export async function loadSnapshot(): Promise<OfflineSnapshot | undefined> {
   }
 }
 
+let idleQueued = false;
+/** Routine (non-forced) save: after a short delay, in idle time, and only if the saved copy is old enough. */
+function refreshSnapshotWhenIdle() {
+  if (idleQueued || refreshing) return;
+  if (state.snapshotAt && Date.now() - Date.parse(state.snapshotAt) < SNAPSHOT_MIN_AGE_MS) return;
+  idleQueued = true;
+  window.setTimeout(() => {
+    const run = () => {
+      idleQueued = false;
+      if (document.visibilityState === "visible") void refreshSnapshot();
+    };
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    if (idle) idle(run, { timeout: 10000 });
+    else run();
+  }, SNAPSHOT_IDLE_DELAY_MS);
+}
+
 /** Pull a fresh copy of everything this person can see and keep it on the device. */
 export function refreshSnapshot(force = false): Promise<void> {
   if (refreshing) return refreshing;
@@ -372,14 +391,14 @@ export function startOffline(userId: string, options: { saveSnapshots: boolean; 
     }
     if (!isOffline()) {
       void syncNow();
-      if (!options.offlineView) void refreshSnapshot();
+      if (!options.offlineView) refreshSnapshotWhenIdle();
     }
     await askPersistentStorage();
   })();
   const wake = () => {
     set({ online: !isOffline() });
     void syncNow();
-    void refreshSnapshot();
+    refreshSnapshotWhenIdle();
   };
   const onOnline = () => {
     retryFailures = 0;
@@ -402,7 +421,7 @@ export function startOffline(userId: string, options: { saveSnapshots: boolean; 
     if (pendingFor(state).some((entry) => entry.state === "pending")) void syncNow();
   }, 5000);
   const snap = window.setInterval(() => {
-    if (document.visibilityState === "visible") void refreshSnapshot();
+    if (document.visibilityState === "visible") refreshSnapshotWhenIdle();
   }, SNAPSHOT_EVERY_MS);
   return () => {
     started = false;

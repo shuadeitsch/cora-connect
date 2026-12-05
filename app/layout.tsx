@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Outfit } from "next/font/google";
+import { ActivityIndicator } from "@/components/activity-indicator";
 import { BrowserBanner } from "@/components/browser-banner";
 import { Pwa } from "@/components/pwa";
 import { ToastProvider } from "@/components/toast";
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
       </head>
       <body className="antialiased">
+        <ActivityIndicator />
         <BrowserBanner />
         <TooltipProvider>
           <ToastProvider>

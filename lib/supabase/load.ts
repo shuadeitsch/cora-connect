@@ -64,13 +64,17 @@ function list(value: unknown): string[] {
   return Array.isArray(value) ? value.map(String) : [];
 }
 
-async function paged(table: string, columns = "*", order: string | string[] = "id"): Promise<{ rows: Row[]; error: string }> {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Filter = (query: any) => any;
+
+async function paged(table: string, columns = "*", order: string | string[] = "id", filter?: Filter): Promise<{ rows: Row[]; error: string }> {
   const supabase = await createClient();
   const pageSize = 1000;
   const orders = Array.isArray(order) ? order : [order];
   const rows: Row[] = [];
   for (let from = 0; ; from += pageSize) {
     let query = supabase.from(table).select(columns);
+    if (filter) query = filter(query);
     for (const column of orders) query = query.order(column, { ascending: true });
     const { data, error } = await query.range(from, from + pageSize - 1);
     if (error) return { rows, error: error.message };
@@ -82,8 +86,8 @@ async function paged(table: string, columns = "*", order: string | string[] = "i
   return { rows, error: "" };
 }
 
-async function optionalTable(table: string, order: string | string[] = "id"): Promise<{ rows: Row[]; ready: boolean }> {
-  const loaded = await paged(table, "*", order);
+async function optionalTable(table: string, order: string | string[] = "id", columns = "*", filter?: Filter): Promise<{ rows: Row[]; ready: boolean }> {
+  const loaded = await paged(table, columns, order, filter);
   if (!loaded.error) return { rows: loaded.rows, ready: true };
   if (/does not exist|schema cache|could not find the table/i.test(loaded.error)) return { rows: [], ready: false };
   throw new Error(`${table}: ${loaded.error}`);
@@ -121,30 +125,47 @@ async function rows(table: string, columns = "*", order: string | string[] = "id
 
 export async function loadSupabase(actor: User): Promise<Database> {
   const supabase = await createClient();
-  const orgRes = await supabase.from("organizations").select("*").eq("id", actor.orgId).maybeSingle();
-  if (orgRes.error) throw new Error(`organizations: ${orgRes.error.message}`);
-  if (!orgRes.data) throw new Error("No organization is attached to this account yet.");
-  const org = orgRes.data as unknown as Row;
-
-  const summerDefaultLoad = await optionalTable("project_state_settings", ["project_id", "state"]);
-  const contactVisitLoad = await optionalTable("contact_visits");
-  const shareLoad = await optionalTable("contact_shares");
-  const templateLoad = await optionalTable("outreach_templates");
-  const senderLoad = await optionalTable("outreach_sender_addresses");
-  const textLoad = await optionalTable("outreach_text_settings", "user_id");
-  const preplannerLoad = await optionalTable("preplanner_entries");
-  const domainSenderLoad = await optionalTable("outreach_domain_senders");
-  const channelLoad = await optionalTable("outreach_channels");
-  const threadLoad = await optionalTable("message_threads");
-  const messageLoad = await optionalTable("message_messages");
-  const sendLoad = await optionalTable("outreach_sends");
-  const gmailRes = await supabase.from("outreach_gmail_accounts").select("id, org_id, user_id, email, connected_at, last_used_at, can_read");
-  if (gmailRes.error && !/does not exist|schema cache|could not find the table/i.test(gmailRes.error.message)) throw new Error(`outreach_gmail_accounts: ${gmailRes.error.message}`);
-  const gmailLoad = { rows: (gmailRes.error ? [] : ((gmailRes.data ?? []) as Row[])), ready: !gmailRes.error };
-  const pairLoad = await supabase.from("not_duplicate_pairs").select("a_id, b_id");
-  const notDuplicatePairs = pairLoad.error ? [] : ((pairLoad.data ?? []) as { a_id: string; b_id: string }[]).map((row) => `${row.a_id}|${row.b_id}`);
-  const [profiles, projects, categories, fields, householdRows, peopleRows, categoryLinks, visitRows, routeRows, stopRows, assignmentRows, notifications, reads] =
-    await Promise.all([
+  const isAdmin = actor.role === "admin";
+  // Every read below is independent, so they run in parallel (they used to run one after another,
+  // ~25 round trips per page load).
+  const [
+    orgRes,
+    summerDefaultLoad,
+    contactVisitLoad,
+    shareLoad,
+    templateLoad,
+    senderLoad,
+    textLoad,
+    preplannerLoad,
+    domainSenderLoad,
+    channelLoad,
+    threadLoad,
+    messageLoad,
+    sendLoad,
+    gmailRes,
+    pairLoad,
+    [profiles, projects, categories, fields, householdRows, peopleRows, categoryLinks, visitRows, routeRows, stopRows, assignmentRows, notifications, reads],
+    inviteRows,
+    pendingRes,
+    territoryRes,
+  ] = await Promise.all([
+    supabase.from("organizations").select("*").eq("id", actor.orgId).maybeSingle(),
+    optionalTable("project_state_settings", ["project_id", "state"]),
+    optionalTable("contact_visits"),
+    optionalTable("contact_shares"),
+    optionalTable("outreach_templates"),
+    optionalTable("outreach_sender_addresses"),
+    optionalTable("outreach_text_settings", "user_id"),
+    optionalTable("preplanner_entries"),
+    optionalTable("outreach_domain_senders"),
+    optionalTable("outreach_channels"),
+    optionalTable("message_threads"),
+    // Only what "contacted" facts need (who, which channel, when); message bodies are loaded by the inbox itself.
+    optionalTable("message_messages", "id", "id, household_id, channel_type, direction, created_at", (query) => query.eq("direction", "out")),
+    optionalTable("outreach_sends", "id", "id, household_id, method, mode, created_at"),
+    supabase.from("outreach_gmail_accounts").select("id, org_id, user_id, email, connected_at, last_used_at, can_read"),
+    supabase.from("not_duplicate_pairs").select("a_id, b_id"),
+    Promise.all([
       rows("profiles"),
       rows("projects"),
       rows("categories"),
@@ -158,26 +179,27 @@ export async function loadSupabase(actor: User): Promise<Database> {
       rows("route_assignments", "*", ["route_id", "user_id"]),
       rows("notifications"),
       rows("notification_reads", "notification_id, user_id", ["notification_id", "user_id"]),
-    ]);
+    ]),
+    isAdmin ? rows("invites") : Promise.resolve([] as Row[]),
+    isAdmin ? supabase.rpc("pending_login_user_ids") : Promise.resolve(null),
+    supabase.from("territories").select("user_id, state, area"),
+  ]);
+  if (orgRes.error) throw new Error(`organizations: ${orgRes.error.message}`);
+  if (!orgRes.data) throw new Error("No organization is attached to this account yet.");
+  const org = orgRes.data as unknown as Row;
 
-  let inviteRows: Row[] = [];
-  if (actor.role === "admin") {
-    inviteRows = await rows("invites");
-  }
+  if (gmailRes.error && !/does not exist|schema cache|could not find the table/i.test(gmailRes.error.message)) throw new Error(`outreach_gmail_accounts: ${gmailRes.error.message}`);
+  const gmailLoad = { rows: (gmailRes.error ? [] : ((gmailRes.data ?? []) as Row[])), ready: !gmailRes.error };
+  const notDuplicatePairs = pairLoad.error ? [] : ((pairLoad.data ?? []) as { a_id: string; b_id: string }[]).map((row) => `${row.a_id}|${row.b_id}`);
 
   const pendingLoginIds = new Set<string>();
-  if (actor.role === "admin") {
-    const pendingRes = await supabase.rpc("pending_login_user_ids");
-    if (!pendingRes.error) {
-      for (const id of pendingRes.data ?? []) {
-        if (typeof id === "string") pendingLoginIds.add(id);
-      }
+  if (pendingRes && !pendingRes.error) {
+    for (const id of (pendingRes.data ?? []) as unknown[]) {
+      if (typeof id === "string") pendingLoginIds.add(id);
     }
   }
 
-  let territoryRows: Row[] = [];
-  const territoryRes = await supabase.from("territories").select("user_id, state, area");
-  if (!territoryRes.error) territoryRows = (territoryRes.data ?? []) as unknown as Row[];
+  const territoryRows: Row[] = territoryRes.error ? [] : ((territoryRes.data ?? []) as unknown as Row[]);
 
   const categoriesByHousehold = new Map<string, string[]>();
   for (const link of categoryLinks) {

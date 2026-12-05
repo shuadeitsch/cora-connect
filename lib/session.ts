@@ -19,17 +19,13 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) return null;
-  const { data: profile, error } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", data.user.id)
-    .maybeSingle();
+  // Profile, route links and territory only need the user id, so fetch them together.
+  const [{ data: profile, error }, { data: links }, territoryRes] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", data.user.id).maybeSingle(),
+    supabase.from("route_assignments").select("route_id").eq("user_id", data.user.id),
+    supabase.from("territories").select("state, area").eq("user_id", data.user.id),
+  ]);
   if (error || !profile) return null;
-  const { data: links } = await supabase
-    .from("route_assignments")
-    .select("route_id")
-    .eq("user_id", data.user.id);
-  const territoryRes = await supabase.from("territories").select("state, area").eq("user_id", data.user.id);
   const territory = territoryRes.error
     ? []
     : (territoryRes.data ?? []).map((row) => ({ state: row.state ?? "", area: row.area ?? "" }));
