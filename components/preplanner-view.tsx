@@ -1,6 +1,7 @@
 "use client";
 
 import { isDeferred } from "@/lib/defer";
+import { hiddenReason } from "@/lib/route-hidden";
 import { CallButton } from "@/components/call-provider";
 import { CallsPanel } from "@/components/calls-panel";
 import { uniquePhones } from "@/lib/voice-shared";
@@ -78,10 +79,12 @@ export function OutreachView({ data, activeState }: { data: AppData; activeState
   const checkedIds = shown.filter((entry) => checked[entry.id]).map((entry) => entry.id);
   const allChecked = shown.length > 0 && checkedIds.length === shown.length;
   // Google Maps routes: picked entries, or everyone on this list close by one person. Coordinates when saved, else the address.
-  const shownHouses = [...new Map(shown.flatMap((entry) => { const house = byId.get(entry.householdId); return house ? [[house.id, house] as const] : []; })).values()];
+  // Deleted or tagged contacts (deceased, not Jewish, probably doesn't exist) never go into a Maps link.
+  const mappable = (house: HouseholdView | undefined): house is HouseholdView => Boolean(house) && !hiddenReason(house, {}) ;
+  const shownHouses = [...new Map(shown.flatMap((entry) => { const house = byId.get(entry.householdId); return mappable(house) ? [[house.id, house] as const] : []; })).values()];
   const pointOfHouse = (house: HouseholdView) => ({ id: house.id, lat: house.lat, lng: house.lng });
-  const placesFor = (ids: string[]) => ids.map((id) => byId.get(id)).filter((house): house is HouseholdView => Boolean(house)).map((house) => stopParam(house)).filter(Boolean);
-  const checkedHouses = [...new Set(shown.filter((entry) => checked[entry.id]).map((entry) => entry.householdId))].map((id) => byId.get(id)).filter((house): house is HouseholdView => Boolean(house));
+  const placesFor = (ids: string[]) => ids.map((id) => byId.get(id)).filter(mappable).map((house) => stopParam(house)).filter(Boolean);
+  const checkedHouses = [...new Set(shown.filter((entry) => checked[entry.id]).map((entry) => entry.householdId))].map((id) => byId.get(id)).filter(mappable);
   const checkedOrder = mappedRouteIds(checkedHouses.map(pointOfHouse));
   const checkedRoute = placesFor([...checkedOrder, ...checkedHouses.filter((house) => !checkedOrder.includes(house.id)).map((house) => house.id)]);
   const closeByIds = closeBy ? nearbyRouteIds(closeBy, shownHouses.map(pointOfHouse)) : [];

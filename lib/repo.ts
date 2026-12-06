@@ -6,7 +6,7 @@ import { parseVisitStatus } from "@/lib/visit-status";
 import { defaultVisitedBy } from "@/lib/visited";
 import { importWrites, planImport } from "@/lib/import-plan";
 import { DEMO_PASSWORD } from "@/lib/demo-accounts";
-import { withDeferredStopsKept } from "@/lib/defer-state";
+import { hiddenReason, planRouteSave } from "@/lib/route-hidden";
 import { todayIso } from "@/lib/format";
 import { geocodeAddress } from "@/lib/geo";
 import { newId } from "@/lib/ids";
@@ -809,7 +809,7 @@ export async function removeContactVisitFromContact(actor: User, id: string): Pr
   }
 }
 
-export async function saveRoute(actor: User, input: RouteInput): Promise<ActionResult<{ id: string }>> {
+export async function saveRoute(actor: User, input: RouteInput, opts: { hideSummer?: boolean } = {}): Promise<ActionResult<{ id: string }>> {
   try {
     assert(perms(actor).canCreateRoute, "You don't have permission to build routes.");
     assert(input.name.trim(), "Name the route.");
@@ -818,11 +818,19 @@ export async function saveRoute(actor: User, input: RouteInput): Promise<ActionR
     const existing = input.id ? db.routes.find((route) => route.id === input.id) : undefined;
     // Editing a route that was deleted (or hidden) meanwhile must fail, not quietly make a new one.
     assert(!input.id || existing, "That route is no longer available. It may have been deleted.");
-    const visible = input.householdIds.filter((id) => db.households.some((household) => household.id === id && canSeeHousehold(db, actor, id)));
-    // Editing or re-ordering a route must not drop contacts deferred for Chanukah; they stay on the
-    // saved route and come back after the defer date. The visible list (and Start route) already skips them.
-    const ids = existing ? withDeferredStopsKept(visible, existing.stops, db.households) : visible;
-    assert(ids.length, "Those households aren't available to you.");
+    // A contact who is deleted or tagged (deceased, not Jewish, probably doesn't exist) is never put on a route.
+    const visible = input.householdIds.filter((id) => {
+      const household = db.households.find((item) => item.id === id);
+      if (!household || !canSeeHousehold(db, actor, id)) return false;
+      const reason = hiddenReason({ ...household, deferredUntil: null }, {});
+      return !reason;
+    });
+    // Editing or re-ordering a route must not drop hidden stops: contacts deferred for Chanukah, tagged,
+    // deleted, or summer homes while the Summer homes button hides them. The list the person edits never
+    // shows them, so they are left in the database untouched and keep their place for when they come back.
+    const plan = existing ? planRouteSave(visible, existing.stops, db.households, { hideSummer: opts.hideSummer }) : { ids: visible, held: [] as string[] };
+    const heldIds = new Set(plan.held);
+    assert(visible.length || plan.held.length, "Those households aren't available to you.");
     const route = {
       id: existing?.id ?? newId(),
       orgId: actor.orgId,
@@ -831,12 +839,15 @@ export async function saveRoute(actor: User, input: RouteInput): Promise<ActionR
       optimized: input.optimized,
       createdBy: existing?.createdBy ?? actor.id,
       createdAt: existing?.createdAt ?? new Date().toISOString(),
-      stops: ids.map((householdId, position) => ({ householdId, position })),
+      stops: plan.ids.map((householdId, position) => ({ householdId, position })),
     };
-    // Only the stops this person can see are replaced; stops on contacts hidden from them stay put.
-    const mine = existing?.stops.map((stop) => stop.householdId).filter((id) => canSeeHousehold(db, actor, id));
-    if (isSupabaseMode()) await writeRoute(route, !existing, mine);
-    else applyDemo((draft) => {
+    if (isSupabaseMode()) {
+      // Only the stops this person can see are replaced; hidden stops (and stops on contacts hidden from them) stay put untouched.
+      const mine = existing?.stops
+        .map((stop) => stop.householdId)
+        .filter((id) => canSeeHousehold(db, actor, id) && !heldIds.has(id));
+      await writeRoute({ ...route, stops: route.stops.filter((stop) => !heldIds.has(stop.householdId)) }, !existing, mine);
+    } else applyDemo((draft) => {
       const index = draft.routes.findIndex((item) => item.id === route.id);
       if (index >= 0) draft.routes[index] = route;
       else draft.routes.push(route);

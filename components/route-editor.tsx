@@ -1,6 +1,6 @@
 "use client";
 
-import { isDeferred } from "@/lib/defer";
+import { hiddenReason } from "@/lib/route-hidden";
 import { RouteListOptions, OutcomeBadge, useOutcomes } from "@/components/route-outcome";
 import { isSummerHome } from "@/lib/contact-tags";
 import { useMemo, useState, useTransition } from "react";
@@ -89,7 +89,7 @@ export function RouteEditor({
     if (!words.length) return [];
     const inRoute = new Set(ids);
     return data.households
-      .filter((household) => !inRoute.has(household.id) && !isDeferred(household))
+      .filter((household) => !inRoute.has(household.id) && !hiddenReason(household))
       .filter((household) => {
         const text = `${household.name} ${household.street} ${household.city} ${household.state}`.toLowerCase();
         return words.every((word) => text.includes(word));

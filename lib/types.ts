@@ -1,5 +1,6 @@
 import type { ExtraAddress } from "@/lib/extra-addresses";
 export type { ExtraAddress };
+import type { HiddenStop } from "@/lib/route-hidden";
 
 export type Role = "admin" | "shliach" | "bochur" | "visitor" | "limited";
 export type VisitStatus = "completed" | "deferred";
@@ -623,6 +624,8 @@ export interface RouteView {
   createdAt: string;
   stopCount: number;
   stops: RouteStopView[];
+  /** Stops kept off this route's list (deleted, tagged, deferred, hidden summer homes) and why. */
+  hiddenStops?: HiddenStop[];
   miles: number | null;
 }
 

@@ -6,7 +6,7 @@ import { isListedProject, listedProjects, parseHouseholdReaction, projectLabel }
 import { isRealVisit } from "@/lib/visited";
 import { monthKey, fullAddress } from "@/lib/format";
 import { parseExtraAddresses } from "@/lib/extra-addresses";
-import { isDeferred } from "@/lib/defer-state";
+import { hiddenReason, type HiddenStop } from "@/lib/route-hidden";
 import { legMiles } from "@/lib/model";
 import {
   allowedHouseholdIds,
@@ -310,13 +310,24 @@ export function present(source: Database, user: User, mode: AppData["mode"], tod
 
   const routes: RouteView[] = visibleRoutes
     .map((route) => {
-      // Deferred contacts stay on the saved route in the database and come back after
-      // the defer date; they are left out of the list, map, miles and Start route until then.
+      // Contacts who are deleted, tagged (deceased, not Jewish, probably doesn't exist) or deferred for Chanukah
+      // are left out of the list, map, miles, Maps links and Start route. Their stops stay on the saved route
+      // (deferred and tagged ones come back if the reason goes away); the notice says how many are hidden.
+      const hiddenStops: HiddenStop[] = [];
       const stops = [...route.stops]
         .sort((a, b) => a.position - b.position)
         .flatMap((stop) => {
           const household = db.households.find((item) => item.id === stop.householdId);
-          if (isDeferred(household ?? {})) return [];
+          const reason = hiddenReason(household);
+          if (reason) {
+            hiddenStops.push({
+              householdId: stop.householdId,
+              name: household?.name ?? "Deleted contact",
+              reason,
+              ...(reason === "deferred" && household?.deferredUntil ? { until: household.deferredUntil.slice(0, 10) } : {}),
+            });
+            return [];
+          }
           const person = db.people.find((item) => item.householdId === stop.householdId && item.name.trim());
           return [{
             householdId: stop.householdId,
@@ -341,6 +352,7 @@ export function present(source: Database, user: User, mode: AppData["mode"], tod
         createdAt: route.createdAt.slice(0, 10),
         stopCount: stops.length,
         stops,
+        hiddenStops,
         miles: legMiles(stops),
       };
     })

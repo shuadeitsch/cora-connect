@@ -317,7 +317,9 @@ export async function saveRouteAction(input: RouteInput) {
   if (!writable.ok) return writable;
   const user = await actor();
   if (!user) return { ok: false as const, error: "Sign in again." };
-  return refresh(await saveRoute(user, input));
+  // Summer homes hidden by the top-bar button are not on the list the person edited, so they must be kept, not dropped.
+  const hideSummer = parseSummerMode((await (await import("next/headers")).cookies()).get("cora_summer")?.value) === "hide";
+  return refresh(await saveRoute(user, input, { hideSummer }));
 }
 
 export async function deleteRouteAction(id: string) {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.34
+_Updated Dec 5, 2026, 9:31 PM (New York time)._
+- **Deleted, deceased, not Jewish and "probably doesn't exist" contacts are off every route, in every state.** They are left out of the stop list, the map, the miles, the stop counts, Start route, the Google Maps links, the route search and the Pre-planner Maps links, and they can't be added back by accident (deferred contacts were already hidden this way).
+- Saving or re-ordering a route (Edit, Auto-order, rename) keeps hidden stops in the database untouched, so a contact comes back to the route if the tag or the deferral is removed.
+- **Fixed:** Auto-order, Edit and rename with the Summer homes button set to hide summer homes used to delete the summer-home stops from the route for good. They are now kept. The stop count and miles also follow the button now.
+- The yellow box on a route now says how many contacts are hidden and why (deleted, deceased, not Jewish, probably doesn't exist, deferred until a date, summer homes hidden) and lists them. Tagged contacts in the same town as a stop are still listed under it.
+- One-time cleanup: the saved routes' existing stops for deleted or tagged people were removed (backup and undo script kept). No contact or person was deleted.
+- No database schema change.
+
 ## 1.9.33
 _Updated Dec 5, 2026, 9:16 PM (New York time)._
 - **Fixed the main cause of slow loading.** The automatic "possible duplicate" check compared every contact with every other contact on every page load, save and offline refresh, redoing all the name, address and phone clean-up for each pair. For about 650 contacts that was about 4 seconds of server work each time before anything showed. It now prepares each contact once and skips comparisons that can't match: about 0.3 seconds, with exactly the same duplicates found (checked against the old check on the live data).

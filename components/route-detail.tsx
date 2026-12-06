@@ -64,6 +64,7 @@ export function RouteDetail({ data, route }: { data: AppData; route: RouteView }
           <TaggedRouteNotice
             households={data.households}
             stops={route.stops.map((stop) => ({ householdId: stop.householdId, city: stop.city, state: stop.state }))}
+            hidden={route.hiddenStops ?? []}
           />
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
