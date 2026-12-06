@@ -13,9 +13,11 @@ const PRECACHE = [
 ];
 
 // Offline mode: how long a page may take before the saved copy is shown instead (weak rural signal).
-const NAV_TIMEOUT_MS = 10000;
+// Long enough that a slow server answer on good internet is never mistaken for "no signal"
+// (10 s used to send people with fast internet to the offline copy).
+const NAV_TIMEOUT_MS = 25000;
 // In-app page changes (Next.js RSC requests): a bit longer, then the browser falls back to a full page load (and so to the saved copy).
-const RSC_TIMEOUT_MS = 15000;
+const RSC_TIMEOUT_MS = 30000;
 const ASSET = /\/_next\/static\/[^"'\s)\\<>]+/g;
 const LAZY = /static\/chunks\/[\w.-]+\.(?:js|css)/g;
 
@@ -95,6 +97,8 @@ self.addEventListener("activate", (event) => {
       const keys = await caches.keys();
       await Promise.all(keys.filter((key) => !keep.has(key)).map((key) => caches.delete(key)));
       await meta.put("/__active", new Response(SHELL));
+      // Start page requests while the worker wakes up, so it adds no delay to opening a page.
+      if (self.registration.navigationPreload) await self.registration.navigationPreload.enable().catch(() => undefined);
       await self.clients.claim();
     })(),
   );
@@ -116,6 +120,22 @@ function fetchWithTimeout(request, ms) {
       (response) => {
         clearTimeout(timer);
         resolve(response);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
       },
       (error) => {
         clearTimeout(timer);
@@ -175,8 +195,9 @@ self.addEventListener("fetch", (event) => {
       );
       return;
     }
+    const preloaded = event.preloadResponse ? Promise.resolve(event.preloadResponse).catch(() => undefined) : Promise.resolve(undefined);
     event.respondWith(
-      fetchWithTimeout(request, NAV_TIMEOUT_MS).catch(async () => {
+      withTimeout(preloaded, NAV_TIMEOUT_MS).then((response) => response || fetchWithTimeout(request, NAV_TIMEOUT_MS)).catch(async () => {
         // No connection (or it timed out): open the saved copy of the app, which shows the data kept on this device.
         const current = await caches.open(SHELL);
         const saved = (await current.match("/offline", { ignoreSearch: true })) || (await caches.match("/offline", { ignoreSearch: true }));

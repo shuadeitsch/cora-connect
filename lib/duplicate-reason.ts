@@ -159,6 +159,9 @@ function levenshtein(left: string, right: string) {
 function typoClose(left: string, right: string) {
   if (!left || !right || left === right) return false;
   const min = Math.min(left.length, right.length);
+  // The edit distance is at least the length difference, so skip the full count when it can't pass.
+  const allowed = min >= 8 ? 2 : min >= 4 ? 1 : -1;
+  if (allowed < 0 || Math.abs(left.length - right.length) > allowed) return false;
   const dist = levenshtein(left, right);
   if (min >= 8) return dist <= 2;
   if (min >= 4) return dist <= 1;
@@ -210,22 +213,26 @@ function lastKey(value: string) {
   return value.replace(/\s+/g, "");
 }
 
-function namesEquivalent(left: string, right: string): "same" | "similar" | "" {
-  const a = nameParts(left);
-  const b = nameParts(right);
-  if (!a.last || !b.last) return "";
-  const lastSame = lastKey(a.last) === lastKey(b.last);
-  const lastClose = lastSame || typoClose(lastKey(a.last), lastKey(b.last));
+type NameParts = { firsts: string[]; last: string };
+/** Name parts with the comparison keys worked out once. */
+type NameKey = { lastK: string; longFirsts: string[] };
+
+function nameKey(parts: NameParts): NameKey | null {
+  // Any of these makes every comparison "" anyway: no last name, or no first name longer than an initial
+  // ("Mr. Alterman" vs "Allan Alterman": last name only on one side is not enough alone).
+  if (!parts.last) return null;
+  const longFirsts = parts.firsts.filter((name) => name.length > 1);
+  if (!longFirsts.length) return null;
+  return { lastK: lastKey(parts.last), longFirsts };
+}
+
+function keysEquivalent(a: NameKey, b: NameKey): "same" | "similar" | "" {
+  const lastSame = a.lastK === b.lastK;
+  const lastClose = lastSame || typoClose(a.lastK, b.lastK);
   if (!lastClose) return "";
-  const aFirsts = a.firsts.filter((name) => name.length > 1);
-  const bFirsts = b.firsts.filter((name) => name.length > 1);
-  if (!aFirsts.length || !bFirsts.length) {
-    // "Mr. Alterman" vs "Allan Alterman": last name only on one side is not enough alone.
-    return "";
-  }
-  const firstHit = aFirsts.some((first) => bFirsts.some((other) => sameFirst(first, other)));
+  const firstHit = a.longFirsts.some((first) => b.longFirsts.some((other) => sameFirst(first, other)));
   if (!firstHit) return "";
-  if (lastSame && aFirsts.some((first) => bFirsts.includes(first))) return "same";
+  if (lastSame && a.longFirsts.some((first) => b.longFirsts.includes(first))) return "same";
   return "similar";
 }
 
@@ -329,12 +336,36 @@ function addressMatch(a: StreetParts, b: StreetParts): "same address" | "similar
   return "";
 }
 
+/** Everything about one side that matchParts needs, worked out once (the live scan compares each side with every other). */
+type PreparedSide = {
+  streets: StreetParts[];
+  phones: Set<string>;
+  emails: Set<string>;
+  names: NameKey[];
+  hasRealAddress: boolean;
+};
+
+function prepareSide(side: DupSide): PreparedSide {
+  const streets = allStreetParts(side);
+  return {
+    streets,
+    phones: phones(side),
+    emails: emails(side),
+    names: displayNames(side).map((name) => nameKey(nameParts(name))).filter((key): key is NameKey => key !== null),
+    hasRealAddress: streets.some((part) => part.house && part.compact),
+  };
+}
+
 /** The matching parts, strongest first, e.g. ["same address", "same phone", "similar name"]. */
 export function matchParts(a: DupSide, b: DupSide): MatchPart[] {
+  return matchPrepared(prepareSide(a), prepareSide(b));
+}
+
+function matchPrepared(a: PreparedSide, b: PreparedSide): MatchPart[] {
   const parts: MatchPart[] = [];
   let address: "same address" | "similar address" | "" = "";
-  for (const left of allStreetParts(a)) {
-    for (const right of allStreetParts(b)) {
+  for (const left of a.streets) {
+    for (const right of b.streets) {
       const hit = addressMatch(left, right);
       if (hit === "same address") { address = hit; break; }
       if (hit && !address) address = hit;
@@ -342,14 +373,12 @@ export function matchParts(a: DupSide, b: DupSide): MatchPart[] {
     if (address === "same address") break;
   }
   if (address) parts.push(address);
-  if (shares(phones(a), phones(b))) parts.push("same phone");
-  if (shares(emails(a), emails(b))) parts.push("same email");
-  const an = displayNames(a);
-  const bn = displayNames(b);
+  if (shares(a.phones, b.phones)) parts.push("same phone");
+  if (shares(a.emails, b.emails)) parts.push("same email");
   let nameKind: "same name" | "similar name" | "" = "";
-  for (const left of an) {
-    for (const right of bn) {
-      const kind = namesEquivalent(left, right);
+  for (const left of a.names) {
+    for (const right of b.names) {
+      const kind = keysEquivalent(left, right);
       if (kind === "same") {
         nameKind = "same name";
         break;
@@ -367,14 +396,16 @@ export function matchParts(a: DupSide, b: DupSide): MatchPart[] {
  * when the addresses do not clearly conflict.
  */
 export function worthFlagging(parts: string[], a: DupSide, b: DupSide) {
+  return worthFlaggingPrepared(parts, prepareSide(a), prepareSide(b));
+}
+
+function worthFlaggingPrepared(parts: string[], a: PreparedSide, b: PreparedSide) {
   if (parts.some((part) => part === "same address" || part === "similar address" || part === "same phone" || part === "same email")) {
     return true;
   }
   if (!parts.includes("same name") && !parts.includes("similar name")) return false;
-  const left = allStreetParts(a).filter((part) => part.house && part.compact);
-  const right = allStreetParts(b).filter((part) => part.house && part.compact);
   // A missing street on one side is still worth flagging (e.g. Vivienne Sohn).
-  if (!left.length || !right.length) return true;
+  if (!a.hasRealAddress || !b.hasRealAddress) return true;
   // Both have a real address and they did not match, so the similar name alone is not enough.
   return false;
 }
@@ -438,15 +469,18 @@ export function findLiveDuplicates(
       best.set(id, { matchId: otherId, parts, score });
     }
   };
+  // Each household's addresses, phones, emails and name parts are worked out once, not once per pair
+  // (that was ~4 seconds of server time on every page for ~650 contacts).
+  const prepared = live.map((household) => prepareSide(asDupSide(household, peopleBy.get(household.id) ?? [])));
   for (let i = 0; i < live.length; i++) {
     const left = live[i]!;
-    const leftSide = asDupSide(left, peopleBy.get(left.id) ?? []);
+    const leftSide = prepared[i]!;
     for (let j = i + 1; j < live.length; j++) {
       const right = live[j]!;
-      if (notDup.has(pairKey(left.id, right.id))) continue;
-      const rightSide = asDupSide(right, peopleBy.get(right.id) ?? []);
-      const parts = matchParts(leftSide, rightSide);
-      if (!worthFlagging(parts, leftSide, rightSide)) continue;
+      if (notDup.size && notDup.has(pairKey(left.id, right.id))) continue;
+      const rightSide = prepared[j]!;
+      const parts = matchPrepared(leftSide, rightSide);
+      if (!worthFlaggingPrepared(parts, leftSide, rightSide)) continue;
       const score = matchScore(parts);
       consider(left.id, right.id, parts, score);
       consider(right.id, left.id, parts, score);

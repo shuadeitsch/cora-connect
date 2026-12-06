@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.33
+_Updated Dec 5, 2026, 9:16 PM (New York time)._
+- **Fixed the main cause of slow loading.** The automatic "possible duplicate" check compared every contact with every other contact on every page load, save and offline refresh, redoing all the name, address and phone clean-up for each pair. For about 650 contacts that was about 4 seconds of server work each time before anything showed. It now prepares each contact once and skips comparisons that can't match: about 0.3 seconds, with exactly the same duplicates found (checked against the old check on the live data).
+- Offline mode no longer mistakes a slow page for no signal: the wait before showing the saved copy went from 10 to 25 seconds (in-app page changes 15 to 30), and pages start loading while the app's offline helper wakes up (navigation preload), so it adds no delay.
+- No database change.
+
 ## 1.9.32
 _Updated Dec 5, 2026, 9:02 PM (New York time)._
 - **Maine Chanukah 5787 visits: Who went defaults to Mendel Greisman & Tzemach Cohen.** Log visit fills it in as soon as a Maine contact and Visited = Chanukah 5787 are picked (still editable; anything typed is kept). Saving with Who went left blank, logging offline, and the contact's own visit list all get the same default. The Visits log shows the same names. Other states and seasons are unchanged.
