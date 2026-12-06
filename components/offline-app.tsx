@@ -1,5 +1,6 @@
 "use client";
 
+import { summerHiddenUntil } from "@/lib/summer";
 import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Logo } from "@/components/logo";
 import { Shell } from "@/components/shell";
@@ -193,7 +194,7 @@ export function OfflineApp() {
 
   return (
     <NeedsInternet resetKey="shell">
-      <Shell viewer={data.viewer} households={households} summerMode="all" offlineView>
+      <Shell viewer={data.viewer} households={households} summerMode={summerHiddenUntil() ? "hide" : "all"} summerHiddenUntil={summerHiddenUntil()} offlineView>
         {offline.online ? (
           <div className="mx-3 mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-600/40 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200">
             <span className="flex-1">Back online.{offline.needsSignIn ? " Reload and sign in to sync your visits." : offline.queue.some((entry) => entry.userId === data.viewer.id) ? " Syncing your visits…" : ""}</span>

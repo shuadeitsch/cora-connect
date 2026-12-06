@@ -6,6 +6,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import type { SummerMode } from "@/lib/contact-tags";
+import { SUMMER_SHOW_FOR_NOW_MINUTES } from "@/lib/summer";
+import { deferredUntilLabel } from "@/lib/defer-state";
 import { SortableNav, NavHandle } from "@/components/sortable-nav";
 import { saveSidebarOrderAction } from "@/lib/nav-actions";
 import {
@@ -235,7 +237,7 @@ function MoreGroup({
 const SUMMER_LABELS: Record<SummerMode, string> = { all: "All contacts", hide: "Hiding summer homes" };
 
 /** Global Summer homes toggle. Saved in a cookie, so every page (contacts, pre-planner, messages, map, reports, search) follows it. */
-function SummerToggle({ mode }: { mode: SummerMode }) {
+function SummerToggle({ mode, hiddenUntil = null }: { mode: SummerMode; hiddenUntil?: string | null }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const choose = (next: SummerMode) => startTransition(async () => { await setSummerModeAction(next); router.refresh(); });
@@ -249,7 +251,8 @@ function SummerToggle({ mode }: { mode: SummerMode }) {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-1.5">
         <p className="px-2.5 py-1.5 text-xs text-muted-foreground">Summer homes (everywhere in the CRM){pending ? " · saving…" : ""}</p>
-        {([["all", "All contacts"], ["hide", "Hide summer homes"]] as const).map(([value, label]) => (
+        {hiddenUntil ? <p className="px-2.5 pb-1.5 text-xs text-amber-800 dark:text-amber-300">Hidden for everyone until after Chanukah (back {deferredUntilLabel(hiddenUntil)}). All contacts shows them for {SUMMER_SHOW_FOR_NOW_MINUTES} minutes.</p> : null}
+        {([["all", hiddenUntil ? `All contacts (${SUMMER_SHOW_FOR_NOW_MINUTES} min)` : "All contacts"], ["hide", "Hide summer homes"]] as const).map(([value, label]) => (
           <button key={value} type="button" aria-pressed={mode === value} onClick={() => choose(value)} className={`flex min-h-11 w-full items-center justify-between rounded-xl px-2.5 text-sm hover:bg-muted ${mode === value ? "font-semibold text-foreground" : "text-foreground"}`}>
             {label}{mode === value ? <Check className="size-4" /> : null}
           </button>
@@ -273,6 +276,7 @@ export function Shell({
   viewer,
   households,
   summerMode = "all",
+  summerHiddenUntil = null,
   offlineView = false,
   children,
 }: {
@@ -280,6 +284,8 @@ export function Shell({
   /** Rendered from data saved on the device (no connection). */
   offlineView?: boolean;
   summerMode?: SummerMode;
+  /** While summer homes are hidden for everyone by default (until after Chanukah), the date they come back. */
+  summerHiddenUntil?: string | null;
   /** Still passed by the layout; the bell is gone from the toolbar. */
   notifications?: AppNotificationView[];
   households: PaletteHousehold[];
@@ -399,7 +405,7 @@ export function Shell({
           <button type="button" aria-label="Search CORA Connect" className="inline-flex size-11 items-center justify-center rounded-full text-foreground hover:bg-muted md:hidden" onClick={() => setSearch(true)}>
             <Search className="size-[18px]" />
           </button>
-          <SummerToggle mode={summerMode} />
+          <SummerToggle mode={summerMode} hiddenUntil={summerHiddenUntil} />
           <ThemeToggle />
           <Popover>
             <PopoverTrigger asChild>

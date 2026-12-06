@@ -15,12 +15,20 @@ export function TaggedRouteNotice({
   const nearby = taggedAlongRoute(households, stops).filter((household) => !hiddenIds.has(household.id));
   if (!nearby.length && !hidden.length) return null;
   const deferred = hidden.find((stop) => stop.reason === "deferred" && stop.until);
+  const summer = hidden.find((stop) => stop.reason === "summer");
   return (
     <div className="rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
       {hidden.length ? (
         <div>
           <p className="font-medium">{hidden.length} {hidden.length === 1 ? "contact is" : "contacts are"} hidden from this route</p>
           <p className="mt-1 text-xs">{hiddenSummary(hidden)}. They are not in the stops, the map, the miles or the Google Maps links{deferred?.until ? `. Deferred contacts come back ${deferredUntilLabel(deferred.until)}` : ""}.</p>
+          {summer ? (
+            <p className="mt-1 text-xs font-medium">
+              {summer.until
+                ? `Summer homes are hidden until after Chanukah (back ${deferredUntilLabel(summer.until)}). Their stops stay on the route. Tap Summer homes at the top to show them for now.`
+                : "Summer homes are hidden by the Summer homes button at the top. Their stops stay on the route."}
+            </p>
+          ) : null}
           <ul className="mt-2 space-y-1">
             {hidden.map((stop) => (
               <li key={stop.householdId}>

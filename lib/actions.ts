@@ -65,7 +65,8 @@ import {
 } from "@/lib/repo";
 import { assertNotPreview } from "@/lib/preview";
 import { attachUnmatched, createFromUnmatched, dismissUnmatched, listUnmatched } from "@/lib/unmatched";
-import { parseSummerMode, summerVisible } from "@/lib/contact-tags";
+import { summerVisible } from "@/lib/contact-tags";
+import { SUMMER_COOKIE, SUMMER_SHOW_FOR_NOW, SUMMER_SHOW_FOR_NOW_MINUTES, summerHiddenUntil, summerModeFrom } from "@/lib/summer";
 import { getAppDataAll as getAppData, getCurrentUser } from "@/lib/session";
 import { geocodeMany, geocodeText } from "@/lib/geocode";
 import { nearestNeighbor } from "@/lib/geo";
@@ -318,7 +319,7 @@ export async function saveRouteAction(input: RouteInput) {
   const user = await actor();
   if (!user) return { ok: false as const, error: "Sign in again." };
   // Summer homes hidden by the top-bar button are not on the list the person edited, so they must be kept, not dropped.
-  const hideSummer = parseSummerMode((await (await import("next/headers")).cookies()).get("cora_summer")?.value) === "hide";
+  const hideSummer = summerModeFrom((await (await import("next/headers")).cookies()).get(SUMMER_COOKIE)?.value) === "hide";
   return refresh(await saveRoute(user, input, { hideSummer }));
 }
 
@@ -728,7 +729,7 @@ export async function searchContactsAction(query: string): Promise<ContactSearch
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("search_contacts", { p_q: q.slice(0, 80), p_limit: 12 });
   if (error || !Array.isArray(data)) return [];
-  const mode = parseSummerMode((await (await import("next/headers")).cookies()).get("cora_summer")?.value);
+  const mode = summerModeFrom((await (await import("next/headers")).cookies()).get(SUMMER_COOKIE)?.value);
   let hidden = new Set<string>();
   if (mode !== "all" && data.length) {
     const { data: tagRows } = await supabase.from("households").select("id, tags").in("id", data.map((row: Record<string, unknown>) => String(row.household_id)));
@@ -748,7 +749,14 @@ export async function searchContactsAction(query: string): Promise<ContactSearch
 export async function setSummerModeAction(mode: string) {
   const { cookies } = await import("next/headers");
   const value = mode === "hide" ? "hide" : "all";
-  (await cookies()).set("cora_summer", value, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  const jar = await cookies();
+  if (summerHiddenUntil()) {
+    // Until after Chanukah summer homes are hidden by default; "All contacts" shows them for a short while only.
+    if (value === "all") jar.set(SUMMER_COOKIE, SUMMER_SHOW_FOR_NOW, { path: "/", maxAge: SUMMER_SHOW_FOR_NOW_MINUTES * 60, sameSite: "lax" });
+    else jar.delete(SUMMER_COOKIE);
+  } else {
+    jar.set(SUMMER_COOKIE, value, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  }
   revalidatePath("/", "layout");
   return { ok: true as const, mode: value };
 }

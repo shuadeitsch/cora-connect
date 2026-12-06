@@ -11,7 +11,7 @@ export interface HiddenStop {
   householdId: string;
   name: string;
   reason: HiddenReason;
-  /** Deferred only: the date the contact comes back (YYYY-MM-DD). */
+  /** Deferred, or summer homes hidden until after Chanukah: the date the contact comes back (YYYY-MM-DD). */
   until?: string;
 }
 
@@ -64,7 +64,7 @@ const LABEL: Record<HiddenReason, [string, string]> = {
   not_jewish: ["not Jewish", "not Jewish"],
   doesnt_exist: ["probably doesn't exist", "probably don't exist"],
   deferred: ["deferred for Chanukah", "deferred for Chanukah"],
-  summer: ["a summer home hidden by the Summer homes button", "summer homes hidden by the Summer homes button"],
+  summer: ["summer home", "summer homes"],
 };
 
 export function hiddenReasonLabel(reason: HiddenReason, count = 1): string {

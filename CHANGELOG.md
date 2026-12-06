@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.36
+_Updated Dec 5, 2026, 9:53 PM (New York time)._
+- **Summer homes are hidden for everyone until after Chanukah.** On every device and account, with nothing to set: route pages, stop counts and miles, Start route, the Google Maps links, the Pre-planner and the rest of the CRM leave summer homes out. They come back by themselves on Dec 13, 2026 (New York time), the same day as the Chanukah deferrals.
+- The Summer homes button in the top bar can still show them: All contacts shows them for 20 minutes, then they are hidden again. The button says they are hidden until after Chanukah.
+- Hiding never deletes stops: summer-home stops stay on the saved routes, including after Edit, Auto-order or rename (the 1.9.34 fix).
+- The yellow box on a route counts the hidden summer homes and says they are hidden until after Chanukah.
+- No database change.
+
 ## 1.9.35
 _Updated Dec 5, 2026, 9:34 PM (New York time)._
 - **Bochurim see their shliach's contacts automatically.** A bochur only sees contacts shared with him, and until now that was only done by hand, so a newly approved bochur saw nothing. Now every contact in a shliach's territory is shared with his approved bochurim on its own: when a contact is added (by hand, import or any other way), restored, or moved into the territory; when a bochur is approved, given a shliach or renewed (he gets all the territory's contacts); and when a shliach's territory is added or changed. This works for every shliach and also for approvals done directly in the database.

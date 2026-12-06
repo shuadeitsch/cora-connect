@@ -4,8 +4,8 @@ import { todayIso } from "@/lib/format";
 import { whatsappTemplateState } from "@/lib/whatsapp-template";
 import { normalizeAccountStatus } from "@/lib/constants";
 import { cookies } from "next/headers";
-import { SUMMER_COOKIE } from "@/lib/summer";
-import { parseSummerMode, summerVisible } from "@/lib/contact-tags";
+import { SUMMER_COOKIE, summerHiddenUntil, summerModeFrom } from "@/lib/summer";
+import { summerVisible } from "@/lib/contact-tags";
 import { legMiles, sumStops } from "@/lib/model";
 import { present } from "@/lib/present";
 import { applyPreview, readPreview, readSandbox } from "@/lib/preview";
@@ -115,8 +115,10 @@ export const getAppDataAll = cache(async (): Promise<AppData | null> => {
 export const getAppData = cache(async (): Promise<AppData | null> => {
   const data = await getAppDataAll();
   if (!data) return data;
-  const mode = parseSummerMode((await cookies()).get(SUMMER_COOKIE)?.value);
+  // Until after Chanukah summer homes are hidden for everyone by default (the button can show them for now).
+  const mode = summerModeFrom((await cookies()).get(SUMMER_COOKIE)?.value);
   if (mode === "all") return data;
+  const until = summerHiddenUntil();
   const keep = new Set(data.households.filter((house) => summerVisible(house.tags, mode)).map((house) => house.id));
   const households = data.households.filter((house) => keep.has(house.id));
   const routes = data.routes.map((route) => {
@@ -125,7 +127,7 @@ export const getAppData = cache(async (): Promise<AppData | null> => {
       if (shown.length === route.stops.length) return route;
       const summer = route.stops
         .filter((stop) => !keep.has(stop.householdId))
-        .map((stop) => ({ householdId: stop.householdId, name: stop.name, reason: "summer" as const }));
+        .map((stop) => ({ householdId: stop.householdId, name: stop.name, reason: "summer" as const, ...(until ? { until } : {}) }));
       return { ...route, stops: shown, stopCount: shown.length, miles: legMiles(shown), hiddenStops: [...(route.hiddenStops ?? []), ...summer] };
   });
   return {
