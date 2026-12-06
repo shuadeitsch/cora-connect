@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.38
+_Updated Dec 5, 2026, 11:18 PM (New York time)._
+- **Home shows Cities visited.** Under Visit activities, every city where at least one person has a visit on the project, with how many people were visited there and the latest visit date (e.g. "Windham · 10 visited · Dec 5"), plus "X of Y" cities out of the cities with contacts. A city counts as soon as one visit is logged there, whatever its status, so Put off visits with a package at the door count. Sort by Most visited or Latest; long lists show 8 with "Show all". Same scope as the other Home counts: the selected project and state, live contacts only, and Not Jewish / Deceased / Probably doesn't exist contacts left out. Worked out in one pass over the already loaded contacts.
+- **Households chart is a donut.** On All states it shows households per state; on a state tab it shows households per city in that state (top 10 cities, the rest as "Other (N towns)"). Each slice has its own color and the key below lists color, name and count, sorted by count, so small slices are still readable on a phone. Admins only, as before.
+- No database change.
+
 ## 1.9.37
 _Updated Dec 5, 2026, 11:11 PM (New York time)._
 - **Home now counts every visit with an activity checked, including Put off visits.** A Put off visit with Package checked means the package was left at the door, so it counts. Before, Home (and Reports) only counted Completed visits, so Maine's Chanukah 5787 packages showed 5 instead of 16.

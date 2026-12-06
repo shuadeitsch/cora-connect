@@ -8,6 +8,8 @@ import { Sparkles, UserPlus, Users } from "lucide-react";
 import { Greeting } from "@/components/greeting";
 import { DashboardReports, VisitActivitiesBoard } from "@/components/dashboard-reports";
 import { FeedbackCard } from "@/components/feedback-card";
+import { CitiesVisited } from "@/components/cities-visited";
+import { HouseholdsPie, householdSlices } from "@/components/households-pie";
 import { SuggestedEditsCard } from "@/components/suggested-edits-card";
 import { FOCUS_STATES } from "@/lib/constants";
 import { isNewContact } from "@/lib/new-contacts";
@@ -66,13 +68,12 @@ export function DashboardHome({ data }: { data: AppData }) {
     });
   }, [admin, data.households, state]);
 
-  const stateCounts = new Map<string, number>();
-  for (const household of filteredHouseholds) {
-    const key = household.state || "—";
-    stateCounts.set(key, (stateCounts.get(key) ?? 0) + 1);
-  }
-  const states = [...stateCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const maxState = Math.max(...states.map(([, count]) => count), 1);
+  // Households chart: per state on All states, per city (top 10 + Other) on a state tab.
+  const householdChart = useMemo(
+    () => householdSlices(filteredHouseholds, admin && state !== "ALL" ? "city" : "state"),
+    [admin, filteredHouseholds, state],
+  );
+  const stateName = STATES.find((s) => s.code === state)?.name ?? state;
 
   const filters = { projectId: activeProjectId, state: admin ? state : "ALL" };
 
@@ -223,6 +224,7 @@ export function DashboardHome({ data }: { data: AppData }) {
       </div>
 
       <VisitActivitiesBoard data={data} projectId={safeProjectId} state={filters.state} />
+      <CitiesVisited data={data} projectId={safeProjectId} state={filters.state} />
       <MessageCampaignWizard
         open={campaignOpen}
         households={filteredHouseholds}
@@ -259,26 +261,10 @@ export function DashboardHome({ data }: { data: AppData }) {
       </div>
 
       {admin ? (
-        <section className="panel rounded-3xl p-4" aria-label="Households by state">
-          <h2 className="font-heading text-xl font-semibold text-foreground">Households by state</h2>
-          {states.length ? (
-            <ul className="mt-4 space-y-2.5">
-              {states.map(([label, count]) => (
-                <li key={label}>
-                  <div className="mb-1 flex items-center justify-between text-sm">
-                    <span className="text-foreground">{label}</span>
-                    <span className="text-muted-foreground tabular-nums">{count}</span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full rounded-full bg-chart-2" style={{ width: `${(count / maxState) * 100}%` }} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="py-8 text-center text-sm text-muted-foreground">No households match these filters.</p>
-          )}
-        </section>
+        <HouseholdsPie
+          title={state === "ALL" ? "Households by state" : `Households by city in ${stateName}`}
+          slices={householdChart}
+        />
       ) : null}
     </div>
   );
