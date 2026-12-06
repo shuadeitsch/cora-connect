@@ -6,6 +6,7 @@
  */
 import { applySandboxVisit } from "@/lib/tutorial-sandbox";
 import type { AppData, VisitInput } from "@/lib/types";
+import { defaultVisitedBy } from "@/lib/visited";
 
 export type QueueState = "pending" | "failed";
 
@@ -154,7 +155,7 @@ export function mergePendingVisits(data: AppData, queue: QueuedVisit[]): AppData
         ...next,
         contactVisits: next.contactVisits.map((item) =>
           item.id === visitIdOf(entry)
-            ? { ...item, createdAt: prior?.createdAt ?? entry.createdAt, createdBy: data.viewer.id, canRemove: false, canEditVisit: true, projectId: prior?.projectId ?? item.projectId, visitedBy: item.visitedBy || prior?.visitedBy || data.viewer.name }
+            ? { ...item, createdAt: prior?.createdAt ?? entry.createdAt, createdBy: data.viewer.id, canRemove: false, canEditVisit: true, projectId: prior?.projectId ?? item.projectId, visitedBy: item.visitedBy || prior?.visitedBy || defaultVisitedBy(house.state, item.visited) || data.viewer.name }
             : item,
         ),
       };
@@ -185,7 +186,7 @@ export function mergePendingVisits(data: AppData, queue: QueuedVisit[]): AppData
       householdId: house.id,
       householdName: house.name,
       visitorId: data.viewer.id,
-      visitorName: data.viewer.name,
+      visitorName: defaultVisitedBy(house.state, entry.input.visited) ? (entry.input.visitedBy ?? "").trim() || defaultVisitedBy(house.state, entry.input.visited) : data.viewer.name,
       visitDate: entry.input.visitDate || entry.createdAt.slice(0, 10),
       status: (entry.input.status || null) as (typeof visits)[number]["status"],
       reaction: (entry.input.reaction || null) as (typeof visits)[number]["reaction"],

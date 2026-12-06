@@ -171,7 +171,7 @@ export function ReportsView({ data, startNew, householdId }: { data: AppData; st
       <VisitDialog
         open={open}
         onOpenChange={setOpen}
-        households={data.households.map((household) => ({ id: household.id, name: household.name }))}
+        households={data.households.map((household) => ({ id: household.id, name: household.name, state: household.state }))}
         initial={editing ? visitInputFrom(editing) : householdId ? { householdId, visitDate: "", status: "", reaction: "", details: "" } : undefined}
         canDelete={data.viewer.canManage}
       />

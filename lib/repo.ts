@@ -3,6 +3,7 @@ import type { CsvHouseholdRow } from "@/lib/csv";
 import { parseContactTags } from "@/lib/contact-tags";
 import { CONTACT_PROJECTS, OWNER_EMAIL, contactInTerritory, normalizeActivity, normalizeState, parseHouseholdReaction } from "@/lib/constants";
 import { parseVisitStatus } from "@/lib/visit-status";
+import { defaultVisitedBy } from "@/lib/visited";
 import { importWrites, planImport } from "@/lib/import-plan";
 import { DEMO_PASSWORD } from "@/lib/demo-accounts";
 import { withDeferredStopsKept } from "@/lib/defer-state";
@@ -603,7 +604,8 @@ export async function saveVisit(actor: User, input: VisitInput): Promise<ActionR
       const updated: ContactVisit = {
         ...priorHistoryRow,
         visited: chosenName || priorHistoryRow.visited,
-        visitedBy: (input.visitedBy ?? "").trim() || priorHistoryRow.visitedBy || null,
+        visitedBy: (input.visitedBy ?? "").trim() || priorHistoryRow.visitedBy
+          || defaultVisitedBy(db.households.find((item) => item.id === input.householdId)?.state, chosenName || priorHistoryRow.visited) || null,
         reaction: parseHouseholdReaction(input.reaction),
         notes: input.details.trim(),
         visitDate: date || null,
@@ -638,12 +640,20 @@ export async function saveVisit(actor: User, input: VisitInput): Promise<ActionR
       ?? (actor.role === "bochur" ? actor.projectId ?? null : null)
       ?? null;
     const activities = [...new Set((input.activities ?? []).map((item) => normalizeActivity(item)).filter(Boolean))];
+    const household = db.households.find((item) => item.id === input.householdId);
+    const project = db.projects.find((item) => item.id === household?.projectId)?.name ?? "";
+    const priorHistory = priorHistoryRow ?? (db.contactVisits ?? []).find((item) => item.id === (existing?.id ?? (clientId || "")));
+    const chosenVisited = (input.visited ?? "").trim();
+    const historyVisited = chosenVisited || priorHistory?.visited || project;
+    // A state's season can name who went by default (Maine, Chanukah 5787). Anything typed in Who went wins.
+    const seasonVisitors = defaultVisitedBy(household?.state, historyVisited);
+    const typedVisitors = (input.visitedBy ?? "").trim();
     const visit: Visit = {
       id: existing?.id ?? (clientId || newId()),
       orgId: actor.orgId,
       householdId: input.householdId,
       visitorId: existing?.visitorId ?? actor.id,
-      visitorName: existing?.visitorName ?? actor.name,
+      visitorName: existing?.visitorName ?? (seasonVisitors ? typedVisitors || seasonVisitors : actor.name),
       visitDate: date,
       status,
       reaction,
@@ -653,16 +663,12 @@ export async function saveVisit(actor: User, input: VisitInput): Promise<ActionR
       projectId: visitProjectId,
       activities,
     };
-    const household = db.households.find((item) => item.id === input.householdId);
-    const project = db.projects.find((item) => item.id === household?.projectId)?.name ?? "";
-    const priorHistory = priorHistoryRow ?? (db.contactVisits ?? []).find((item) => item.id === visit.id);
-    const chosenVisited = (input.visited ?? "").trim();
     const history: ContactVisit = {
       id: visit.id,
       orgId: visit.orgId,
       householdId: visit.householdId,
-      visited: chosenVisited || priorHistory?.visited || project,
-      visitedBy: (input.visitedBy ?? "").trim() || priorHistory?.visitedBy || null,
+      visited: historyVisited,
+      visitedBy: typedVisitors || priorHistory?.visitedBy || seasonVisitors || null,
       reaction: parseHouseholdReaction(input.reaction),
       notes: visit.details,
       visitDate: date || null,

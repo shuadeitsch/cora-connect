@@ -184,7 +184,7 @@ export function RouteDetail({ data, route }: { data: AppData; route: RouteView }
       <VisitDialog
         open={Boolean(visitFor)}
         onOpenChange={(open) => { if (!open) setVisitFor(""); }}
-        households={data.households.map((household) => ({ id: household.id, name: household.name }))}
+        households={data.households.map((household) => ({ id: household.id, name: household.name, state: household.state }))}
         initial={visitFor ? { householdId: visitFor, visitDate: "", status: "", reaction: "", details: "", visited: "", visitedBy: "", activities: [] } : undefined}
       />
     </div>

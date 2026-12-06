@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useUndoToast } from "@/components/undo-toast";
 import { VisitedPicker } from "@/components/visited-picker";
+import { defaultVisitedBy } from "@/lib/visited";
 import { deleteVisitAction, saveVisitAction } from "@/lib/actions";
 import { VISIT_REACTIONS } from "@/lib/constants";
 import { VisitActivityPicker } from "@/components/visit-activity-picker";
@@ -27,7 +28,7 @@ export function VisitDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  households: { id: string; name: string }[];
+  households: { id: string; name: string; state?: string }[];
   initial?: VisitInput;
   canDelete?: boolean;
 }) {
@@ -43,13 +44,27 @@ export function VisitDialog({
     setError("");
     const base = initial ?? emptyVisit(households[0]?.id ?? "");
     // A new visit gets its id on the phone, so saving it twice (offline retry, flaky signal) never makes two visits.
-    setForm(base.id ? base : { ...base, clientId: newClientId() });
+    setForm(base.id ? base : withSeasonVisitors({ ...base, clientId: newClientId() }, base));
     // Reset only when the dialog opens or the edited visit changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initial?.id, initial?.householdId]);
 
+  const stateOf = (householdId: string) => households.find((household) => household.id === householdId)?.state ?? "";
+
+  // Maine, Chanukah 5787 (and any other state season default) fills Who went, still editable.
+  // Only a blank Who went, or one this filled in, is replaced when the contact or Visited changes.
+  function withSeasonVisitors(next: VisitInput, previous: VisitInput): VisitInput {
+    const before = defaultVisitedBy(stateOf(previous.householdId), previous.visited);
+    const typed = (next.visitedBy ?? "").trim();
+    if (typed && typed !== before) return next;
+    return { ...next, visitedBy: defaultVisitedBy(stateOf(next.householdId), next.visited) };
+  }
+
   function set<K extends keyof VisitInput>(key: K, value: VisitInput[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => {
+      const next = { ...current, [key]: value };
+      return key === "visited" || key === "householdId" ? withSeasonVisitors(next, current) : next;
+    });
   }
 
   return (

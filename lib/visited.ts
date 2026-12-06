@@ -1,3 +1,5 @@
+import { normalizeState } from "@/lib/constants";
+
 /** Seasons stored in the existing Visited text. Other is a season, not a free-text escape. */
 export const VISIT_SEASONS = ["Summer", "Chanukah", "Pesach", "Tishrei", "Purim", "Other"] as const;
 
@@ -48,4 +50,20 @@ const NOT_VISITED = new Set(["", "false", "no", "n", "0", "none", "n/a", "na", "
 /** A visit row only counts as a visit when its Visited field says something real. Blank means Not visited. */
 export function isRealVisit(visited: string | null | undefined): boolean {
   return !NOT_VISITED.has((visited ?? "").trim().toLowerCase());
+}
+
+/**
+ * Who went, filled in by default for one state's season. Still editable on each visit.
+ * Maine, Chanukah 5787: Mendel Greisman and Tzemach Cohen (asked for Dec 5, 2026).
+ * The database insert trigger (072_maine_chanukah_visitors.sql) uses the same rule.
+ */
+export const SEASON_VISITOR_DEFAULTS: { state: string; visited: string; visitedBy: string }[] = [
+  { state: "ME", visited: "Chanukah 5787", visitedBy: "Mendel Greisman & Tzemach Cohen" },
+];
+
+export function defaultVisitedBy(state: string | null | undefined, visited: string | null | undefined): string {
+  const code = normalizeState(state ?? "");
+  const value = (visited ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  if (!code || !value) return "";
+  return SEASON_VISITOR_DEFAULTS.find((item) => item.state === code && item.visited.toLowerCase() === value)?.visitedBy ?? "";
 }

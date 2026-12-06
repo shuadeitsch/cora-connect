@@ -681,7 +681,7 @@ export function HouseholdsView({
       <VisitDialog
         open={Boolean(visitFor)}
         onOpenChange={(open) => { if (!open) { setVisitFor(null); setVisitEdit(undefined); } }}
-        households={data.households.map((household) => ({ id: household.id, name: household.name }))}
+        households={data.households.map((household) => ({ id: household.id, name: household.name, state: household.state }))}
         initial={visitEdit ?? (visitFor ? { householdId: visitFor.id, visitDate: "", status: "", reaction: "", details: "", visited: "", visitedBy: "", activities: [] } : undefined)}
         canDelete={Boolean(visitEdit?.id && history?.contactVisits.some((visit) => visit.id === visitEdit.id && visit.canRemove))}
       />

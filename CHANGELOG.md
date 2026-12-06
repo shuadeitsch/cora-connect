@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.32
+_Updated Dec 5, 2026, 9:02 PM (New York time)._
+- **Maine Chanukah 5787 visits: Who went defaults to Mendel Greisman & Tzemach Cohen.** Log visit fills it in as soon as a Maine contact and Visited = Chanukah 5787 are picked (still editable; anything typed is kept). Saving with Who went left blank, logging offline, and the contact's own visit list all get the same default. The Visits log shows the same names. Other states and seasons are unchanged.
+- The existing Maine Chanukah 5787 visits (3) were set to Mendel Greisman & Tzemach Cohen.
+- Database: migration 072_maine_chanukah_visitors.sql (the insert default for Who went knows the Maine Chanukah 5787 rule).
+
 ## 1.9.31
 _Updated Dec 5, 2026, 6:59 PM (New York time)._
 - **Much faster pages.** The database permission checks were the main cause of slowness: every contact, person, visit, message and pre-planner row re-checked who you are and what state you cover, one row at a time. They now work out your visible contacts once per request. Same access rules exactly (each shliach still sees only his state, admins see everything they saw before), checked contact-by-contact for every account before going live. Database time for the main data went from about 0.2-2 seconds per table to 3-60 ms (admin: people 1.0 s to 28 ms, visits log 0.83 s to 59 ms, households 0.47 s to 13 ms; shliach: messages 2.1 s to 30 ms, households 1.5 s to 16 ms).

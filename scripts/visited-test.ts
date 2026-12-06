@@ -21,3 +21,12 @@ assert(free.season === "" && free.raw === "Dropped by in July", "an older free-t
 assert(parseVisited("").raw === "" && parseVisited("").season === "", "a blank Visited value stays blank");
 
 console.log("visited ok");
+
+// Maine, Chanukah 5787: Who went defaults to Mendel Greisman & Tzemach Cohen.
+import { defaultVisitedBy } from "../lib/visited";
+assert(defaultVisitedBy("ME", "Chanukah 5787") === "Mendel Greisman & Tzemach Cohen", "Maine Chanukah 5787 names both visitors");
+assert(defaultVisitedBy("Maine", " chanukah  5787 ") === "Mendel Greisman & Tzemach Cohen", "state name and spacing are normalized");
+assert(defaultVisitedBy("NH", "Chanukah 5787") === "", "other states keep the usual default");
+assert(defaultVisitedBy("ME", "Chanukah 5788") === "" && defaultVisitedBy("ME", "Summer 5787") === "", "other seasons keep the usual default");
+assert(defaultVisitedBy("", "Chanukah 5787") === "" && defaultVisitedBy("ME", "") === "", "blank state or season has no default");
+console.log("visited season defaults ok");
