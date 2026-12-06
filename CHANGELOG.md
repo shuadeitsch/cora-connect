@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.39
+_Updated Dec 6, 2026, 1:36 PM (New York time)._
+- **New Maine visits start with the note "Did not answer, dropped off Chanukah package."** It is filled in whenever someone logs a new visit for a Maine contact: Log visit on Contacts and the contact card, Log visit on a route stop and its map, the map page, Reports' Log visit, and Add visit in the contact form. The same form is used offline, so visits saved on the device and synced later carry the note too.
+- The note is fully editable. Change it or clear it; a cleared note saves empty. Switching the contact in the form swaps or removes the note only if it was still the untouched default.
+- Editing an existing visit never changes its notes. Reaction, status and Who went defaults are unchanged.
+- This stops by itself after Jan 6, 2027 (end of day, New York time). Helper: lib/default-visit-note.ts, test: scripts/default-visit-note-test.ts.
+- No database change.
+
 ## 1.9.38
 _Updated Dec 5, 2026, 11:18 PM (New York time)._
 - **Home shows Cities visited.** Under Visit activities, every city where at least one person has a visit on the project, with how many people were visited there and the latest visit date (e.g. "Windham · 10 visited · Dec 5"), plus "X of Y" cities out of the cities with contacts. A city counts as soon as one visit is logged there, whatever its status, so Put off visits with a package at the door count. Sort by Most visited or Latest; long lists show 8 with "Show all". Same scope as the other Home counts: the selected project and state, live contacts only, and Not Jewish / Deceased / Probably doesn't exist contacts left out. Worked out in one pass over the already loaded contacts.

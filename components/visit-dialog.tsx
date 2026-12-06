@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useUndoToast } from "@/components/undo-toast";
 import { VisitedPicker } from "@/components/visited-picker";
 import { defaultVisitedBy } from "@/lib/visited";
+import { defaultVisitNote } from "@/lib/default-visit-note";
 import { deleteVisitAction, saveVisitAction } from "@/lib/actions";
 import { VISIT_REACTIONS } from "@/lib/constants";
 import { VisitActivityPicker } from "@/components/visit-activity-picker";
@@ -44,7 +45,8 @@ export function VisitDialog({
     setError("");
     const base = initial ?? emptyVisit(households[0]?.id ?? "");
     // A new visit gets its id on the phone, so saving it twice (offline retry, flaky signal) never makes two visits.
-    setForm(base.id ? base : withSeasonVisitors({ ...base, clientId: newClientId() }, base));
+    // A new Maine visit starts with the drop-off note (through Jan 6, 2027 NY); editing a visit never touches its notes.
+    setForm(base.id ? base : withSeasonNote(withSeasonVisitors({ ...base, clientId: newClientId() }, base), { ...base, householdId: "" }));
     // Reset only when the dialog opens or the edited visit changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initial?.id, initial?.householdId]);
@@ -60,10 +62,22 @@ export function VisitDialog({
     return { ...next, visitedBy: defaultVisitedBy(stateOf(next.householdId), next.visited) };
   }
 
+  // New visits only. Fills the state's default note when Notes is blank or still holds the previous contact's
+  // default; anything typed (or a note the person cleared) is kept. A cleared note saves empty.
+  function withSeasonNote(next: VisitInput, previous: VisitInput): VisitInput {
+    if (next.id) return next;
+    const before = previous.householdId ? defaultVisitNote(stateOf(previous.householdId)) : "";
+    const current = next.details ?? "";
+    if (current.trim() && current !== before) return next;
+    if (!current.trim() && before) return next;
+    return { ...next, details: defaultVisitNote(stateOf(next.householdId)) };
+  }
+
   function set<K extends keyof VisitInput>(key: K, value: VisitInput[K]) {
     setForm((current) => {
       const next = { ...current, [key]: value };
-      return key === "visited" || key === "householdId" ? withSeasonVisitors(next, current) : next;
+      if (key === "householdId") return withSeasonNote(withSeasonVisitors(next, current), current);
+      return key === "visited" ? withSeasonVisitors(next, current) : next;
     });
   }
 

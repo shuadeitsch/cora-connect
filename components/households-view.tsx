@@ -73,6 +73,7 @@ import { blankExtraAddress, formatExtraAddress, parseExtraAddresses } from "@/li
 import { CONTACT_TAGS, SUMMER_TAG, displayTags, isSummerHome, officialTags } from "@/lib/contact-tags";
 import { ContactFilterControls, filtersActive, useContactFilters } from "@/components/contact-filters";
 import { labeledVisitNotes, type LabeledNote, visitNoteLabel } from "@/lib/visit-notes";
+import { defaultVisitNote } from "@/lib/default-visit-note";
 import { compareHasEmail, compareHasPhone } from "@/lib/contact-match";
 import { compareVisitStatusGroup, visitStatusChip, visitStatusLabel } from "@/lib/visit-status";
 import { TOWNS } from "@/lib/geo";
@@ -1489,7 +1490,7 @@ function HouseholdDialog({ open, title, data, household, onClose }: { open: bool
                 size="sm"
                 variant="outline"
                 className="rounded-full"
-                onClick={() => setForm({ ...form, visits: [...form.visits, { visited: "", visitedBy: "", status: "completed", reaction: "", notes: "", visitDate: "", activities: [] }] })}
+                onClick={() => setForm({ ...form, visits: [...form.visits, { visited: "", visitedBy: "", status: "completed", reaction: "", notes: defaultVisitNote(form.state), visitDate: "", activities: [] }] })}
               >
                 Add visit
               </Button>
