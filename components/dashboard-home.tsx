@@ -11,7 +11,7 @@ import { FeedbackCard } from "@/components/feedback-card";
 import { SuggestedEditsCard } from "@/components/suggested-edits-card";
 import { FOCUS_STATES } from "@/lib/constants";
 import { isNewContact } from "@/lib/new-contacts";
-import { activityCountsFor, defaultProjectId } from "@/lib/visit-activities";
+import { activityCountsFor, defaultProjectId, isVisitBy } from "@/lib/visit-activities";
 import type { AppData } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -82,7 +82,8 @@ export function DashboardHome({ data }: { data: AppData }) {
     const project = viewer.projectId;
     const myVisits = data.households.flatMap((h) =>
       (h.contactVisits ?? [])
-        .filter((v) => v.createdBy === myId)
+        // His visits: ones he logged, and ones with his name in Who went (an admin often logs for the team).
+        .filter((v) => isVisitBy(v, { id: myId, name: viewer.name }))
         .filter((v) => !project || (v.projectId ?? h.projectId) === project)
         .map((v) => ({ ...v, householdId: h.id })),
     );

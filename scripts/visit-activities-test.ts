@@ -1,5 +1,5 @@
 import { VISIT_ACTIVITIES, normalizeActivity, sameActivity } from "../lib/constants";
-import { activityCountsFor } from "../lib/visit-activities";
+import { activityCountsFor, isVisitBy } from "../lib/visit-activities";
 import type { ContactVisit, Household, User } from "../lib/types";
 
 function assert(condition: boolean, message: string) {
@@ -74,6 +74,12 @@ const skipped = activityCountsFor([visit(["Tefillin"])], [tagged], viewer);
 assert(skipped.find((row) => row.label === "Tefillin")?.count === 0, "removed contacts are not counted");
 
 const deferred = activityCountsFor([visit(["Tefillin"], { status: "deferred" })], [household], viewer);
-assert(deferred.find((row) => row.label === "Tefillin")?.count === 0, "deferred visits are not counted");
+assert(deferred.find((row) => row.label === "Tefillin")?.count === 1, "Put off (deferred) visits count too, e.g. a package left at the door");
+
+const me = { id: "u1", name: "Tzemach Cohen" };
+assert(isVisitBy({ createdBy: "u1" }, me), "visits he logged are his");
+assert(isVisitBy({ createdBy: "admin", visitedBy: "Mendel Greisman & tzemach cohen" }, me), "his name in Who went makes it his");
+assert(!isVisitBy({ createdBy: "admin", visitedBy: "Mendel Greisman" }, me), "someone else's visit is not his");
+assert(!isVisitBy({ createdBy: "admin", visitedBy: "Tzemach Cohenberg" }, me), "whole names only");
 
 console.log("visit activities ok");

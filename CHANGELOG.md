@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.37
+_Updated Dec 5, 2026, 11:11 PM (New York time)._
+- **Home now counts every visit with an activity checked, including Put off visits.** A Put off visit with Package checked means the package was left at the door, so it counts. Before, Home (and Reports) only counted Completed visits, so Maine's Chanukah 5787 packages showed 5 instead of 16.
+- Your stats on Home (bochurim) now count a visit as yours if you logged it or your name is in Who went. Before, only visits you logged yourself counted, so visits an admin logged for "Mendel Greisman & Tzemach Cohen" showed 0.
+- Contacts tagged Not Jewish, Deceased or Probably doesn't exist are still left out of these counts, as before.
+- No database change.
+
 ## 1.9.36
 _Updated Dec 5, 2026, 9:53 PM (New York time)._
 - **Summer homes are hidden for everyone until after Chanukah.** On every device and account, with nothing to set: route pages, stop counts and miles, Start route, the Google Maps links, the Pre-planner and the rest of the CRM leave summer homes out. They come back by themselves on Dec 13, 2026 (New York time), the same day as the Chanukah deferrals.

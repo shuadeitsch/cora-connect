@@ -23,7 +23,8 @@ function houseInState(house: Household, state?: string) {
   return sameState(house.state, state);
 }
 
-/** Count completed visits that include each activity, scoped for the viewer.
+/** Count every visit that includes each activity, whatever its status: a Put off (deferred) visit with
+ * Package checked means the package was left at the door, so it counts. Scoped for the viewer.
  * Always returns one row per built-in activity (0 if none) and a Total. */
 export function activityCountsFor(
   visits: ContactVisit[],
@@ -34,7 +35,6 @@ export function activityCountsFor(
   const houseById = new Map(households.map((h) => [h.id, h]));
   const counts = new Map<string, number>();
   for (const visit of visits) {
-    if (visit.status !== "completed") continue;
     const house = houseById.get(visit.householdId);
     if (!house) continue;
     if (house.deletedAt || house.deletedByShliachAt) continue;
@@ -59,6 +59,18 @@ export function activityCountsFor(
   const total = rows.reduce((sum, row) => sum + row.count, 0);
   rows.push({ label: "Total", count: total, kind: "total" });
   return rows;
+}
+
+function nameKey(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** A visit is this person's if he logged it, or his full name is in Who went (e.g. "Mendel Greisman & Tzemach Cohen"). */
+export function isVisitBy(visit: { createdBy?: string | null; visitedBy?: string | null }, person: { id: string; name: string }): boolean {
+  if (visit.createdBy && visit.createdBy === person.id) return true;
+  const name = nameKey(person.name ?? "");
+  if (!name || !visit.visitedBy) return false;
+  return ` ${nameKey(visit.visitedBy)} `.includes(` ${name} `);
 }
 
 function onProjectVisit(
