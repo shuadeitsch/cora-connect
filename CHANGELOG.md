@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.35
+_Updated Dec 5, 2026, 9:34 PM (New York time)._
+- **Bochurim see their shliach's contacts automatically.** A bochur only sees contacts shared with him, and until now that was only done by hand, so a newly approved bochur saw nothing. Now every contact in a shliach's territory is shared with his approved bochurim on its own: when a contact is added (by hand, import or any other way), restored, or moved into the territory; when a bochur is approved, given a shliach or renewed (he gets all the territory's contacts); and when a shliach's territory is added or changed. This works for every shliach and also for approvals done directly in the database.
+- Nothing is unshared automatically. A contact a shliach unshared by hand stays unshared unless it is restored or moved into the territory again.
+- Backfill: every approved bochur now has all of his shliach's live territory contacts (Maine: Mendel Greisman and Tzemach Cohen, 134 each).
+- Mendel Greisman and Tzemach Cohen were assigned to all 9 Maine routes so they can open them.
+- Database: migration 073_auto_share_territory.sql (database triggers on contacts, team members and territories). Check: supabase/tests/073_auto_share_test.sql (rolls itself back).
+
 ## 1.9.34
 _Updated Dec 5, 2026, 9:31 PM (New York time)._
 - **Deleted, deceased, not Jewish and "probably doesn't exist" contacts are off every route, in every state.** They are left out of the stop list, the map, the miles, the stop counts, Start route, the Google Maps links, the route search and the Pre-planner Maps links, and they can't be added back by accident (deferred contacts were already hidden this way).
