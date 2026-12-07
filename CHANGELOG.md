@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.41
+_Updated Dec 7, 2026, 12:59 PM (New York time)._
+- **Admin tool to re-order saved routes by real drive time.** New server endpoint /api/admin/reoptimize-routes uses Google's Routes API (the server's Google key) to work out a drive-time order for each route. It keeps each route's first and last stop and re-orders only the stops in between. It also returns the drive time before and after, and only suggests a new order when it is actually quicker. Routes with more than 25 stops in between are split into pieces that fit Google's limit. Routes with fewer than 3 stops are skipped.
+- The endpoint itself writes nothing; it only answers. It works for a signed-in admin, or with a one-off server token.
+- Used once on Dec 7 to re-order the saved routes (Mendel's request). Hidden stops (deleted, tagged, deferred, summer homes) kept their places, and no stops were added or removed.
+- Helper: lib/route-reoptimize-core.ts, test: scripts/route-reoptimize-test.ts.
+- No database change.
+
 ## 1.9.40
 _Updated Dec 6, 2026, 10:28 PM (New York time)._
 - **Fixed: "Use my location" on Start route failing on iPhones.** It asked only for a high-accuracy GPS fix, would not take a recent one, and gave up after 15 seconds, which often fails indoors or in the home-screen app. Every failure (timeout, no signal, or permission off) showed the same "Location is blocked" message. Now it tries a quick, lower-accuracy fix first, and a fix up to 5 minutes old is fine. If that fails, it tries once more with GPS and a longer wait.

@@ -39,6 +39,8 @@ export async function updateSupabaseSession(request: NextRequest) {
     path === "/api/gmail/callback" ||
     path.startsWith("/api/webhooks/") ||
     path.startsWith("/api/cron/") ||
+    // Checks its own admin session or bearer token.
+    path === "/api/admin/reoptimize-routes" ||
     path.startsWith("/auth/");
   if (!data.user && !open) {
     // Do not carry OAuth codes or other callback query params onto /login.
