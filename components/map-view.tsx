@@ -12,6 +12,7 @@ import type { MapPin } from "@/components/map-canvas";
 import { useMapPoints } from "@/components/map-points";
 import { ContactFilterControls, filterPill, filtersActive, useContactFilters } from "@/components/contact-filters";
 import { VisitDialog } from "@/components/visit-dialog";
+import { getDeviceLocation } from "@/lib/device-location";
 import { cn } from "@/lib/utils";
 import { RouteLegend, useRouteColoring } from "@/components/route-colors";
 import type { AppData, HouseholdView } from "@/lib/types";
@@ -149,10 +150,14 @@ export function MapView({ data }: { data: AppData }) {
           className="glass pointer-events-auto absolute bottom-48 left-3 inline-flex size-11 items-center justify-center rounded-2xl lg:bottom-24"
           aria-label="My location"
           onClick={() => {
-            navigator.geolocation?.getCurrentPosition((pos) => {
-              const map = document.querySelector(".leaflet-container") as HTMLElement | null;
-              map?.dispatchEvent(new CustomEvent("cora-locate", { detail: pos.coords }));
-            });
+            getDeviceLocation()
+              .then((pos) => {
+                const map = document.querySelector(".leaflet-container") as HTMLElement | null;
+                map?.dispatchEvent(new CustomEvent("cora-locate", { detail: { latitude: pos.lat, longitude: pos.lng } }));
+              })
+              .catch((failure: unknown) => {
+                window.alert(failure instanceof Error ? failure.message.replace(/ You can still pick[^.]*\./, "") : "Couldn't get your location.");
+              });
           }}
         >
           <LocateFixed className="size-4" />

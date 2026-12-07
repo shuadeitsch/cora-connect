@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.40
+_Updated Dec 6, 2026, 10:28 PM (New York time)._
+- **Fixed: "Use my location" on Start route failing on iPhones.** It asked only for a high-accuracy GPS fix, would not take a recent one, and gave up after 15 seconds, which often fails indoors or in the home-screen app. Every failure (timeout, no signal, or permission off) showed the same "Location is blocked" message. Now it tries a quick, lower-accuracy fix first, and a fix up to 5 minutes old is fine. If that fails, it tries once more with GPS and a longer wait.
+- Each problem has its own message. When Location is off, the message gives the iPhone steps: Settings → Privacy & Security → Location Services → Safari Websites → While Using the App, and Settings → Apps → Safari → Location → Ask or Allow. The home-screen app gets its own hint.
+- If location still doesn't work, you can pick a town or contact on the route to start from ("Or start from a town or contact"), or type an address as before.
+- The map's My location button uses the same tries and shows the same messages. Before, it failed silently.
+- The site sends no header that blocks location (checked). Helper: lib/device-location.ts, test: scripts/device-location-test.ts.
+- No database change.
+
 ## 1.9.39
 _Updated Dec 6, 2026, 1:36 PM (New York time)._
 - **New Maine visits start with the note "Did not answer, dropped off Chanukah package."** It is filled in whenever someone logs a new visit for a Maine contact: Log visit on Contacts and the contact card, Log visit on a route stop and its map, the map page, Reports' Log visit, and Add visit in the contact form. The same form is used offline, so visits saved on the device and synced later carry the note too.

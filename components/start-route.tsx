@@ -11,6 +11,7 @@ import { driveOrderAction } from "@/lib/drive-order-actions";
 import { fullAddress } from "@/lib/format";
 import { dirLink } from "@/lib/google-links";
 import { quickestOrder } from "@/lib/geo";
+import { getDeviceLocation } from "@/lib/device-location";
 import { StopHistoryLine } from "@/components/stop-history";
 import type { StopHistory } from "@/lib/stop-history";
 import type { RouteStopView } from "@/lib/types";
@@ -49,6 +50,8 @@ export function StartRoute({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [pending, run] = useTransition();
+  const [locating, setLocating] = useState(false);
+  const [showPick, setShowPick] = useState(false);
 
   async function plan(from: Start) {
     const points = stops.map((stop) => {
@@ -76,6 +79,28 @@ export function StartRoute({
     const point = pointOf(stop);
     return point && !point.approximate ? `${point.lat},${point.lng}` : fullAddress(stop);
   };
+  // When the phone can't share its location: start from a town (the middle of its stops) or a contact on this route.
+  const pickable = (() => {
+    const towns = new Map<string, { label: string; lat: number; lng: number; n: number }>();
+    const contacts: { key: string; kind: "contact"; label: string; start: Start }[] = [];
+    for (const stop of stops) {
+      const point = pointOf(stop);
+      if (!point) continue;
+      contacts.push({ key: `c:${stop.householdId}`, kind: "contact", label: `${stop.name}${stop.city ? ` (${stop.city})` : ""}`, start: { lat: point.lat, lng: point.lng, param: place(stop) } });
+      const city = stop.city.trim();
+      if (!city) continue;
+      const key = `${city.toLowerCase()}|${(stop.state ?? "").trim().toLowerCase()}`;
+      const town = towns.get(key) ?? { label: [city, stop.state?.trim()].filter(Boolean).join(", "), lat: 0, lng: 0, n: 0 };
+      town.lat += point.lat;
+      town.lng += point.lng;
+      town.n += 1;
+      towns.set(key, town);
+    }
+    const townItems = [...towns.entries()]
+      .map(([key, town]) => ({ key: `t:${key}`, kind: "town" as const, label: town.label, start: { lat: town.lat / town.n, lng: town.lng / town.n, param: town.label } }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    return [...townItems, ...contacts.sort((a, b) => a.label.localeCompare(b.label))];
+  })();
   const legs = Math.ceil(ordered.length / GOOGLE_LEG);
   const chunk = ordered.slice(leg * GOOGLE_LEG, (leg + 1) * GOOGLE_LEG);
   const legOrigin = leg === 0 ? start?.param ?? "" : place(ordered[leg * GOOGLE_LEG - 1]!);
@@ -113,20 +138,53 @@ export function StartRoute({
           type="button"
           variant="outline"
           className="basis-full rounded-full sm:basis-auto"
+          disabled={locating || pending}
           onClick={() => {
             setError("");
-            if (!navigator.geolocation) { setError("This device can't share its location."); return; }
-            navigator.geolocation.getCurrentPosition(
-              (pos) => { setText("My location"); run(async () => { await plan({ lat: pos.coords.latitude, lng: pos.coords.longitude, param: `${pos.coords.latitude},${pos.coords.longitude}` }); }); },
-              () => setError("Location is blocked. Allow location for this site, or type an address."),
-              { enableHighAccuracy: true, timeout: 15000 },
-            );
+            setLocating(true);
+            getDeviceLocation()
+              .then((pos) => {
+                setShowPick(false);
+                setText("My location");
+                run(async () => { await plan({ lat: pos.lat, lng: pos.lng, param: `${pos.lat},${pos.lng}` }); });
+              })
+              .catch((failure: unknown) => {
+                setError(failure instanceof Error ? failure.message : "Couldn't get your location.");
+                setShowPick(true);
+              })
+              .finally(() => setLocating(false));
           }}
         >
-          <LocateFixed className="size-4" /> Use my location
+          <LocateFixed className="size-4" /> {locating ? "Finding you…" : "Use my location"}
         </Button>
       </form>
       {error ? <div className="mt-2"><Notice>{error}</Notice></div> : null}
+      {showPick && pickable.length ? (
+        <label className="mt-2 grid gap-1 text-sm">
+          <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Or start from a town or contact</span>
+          <select
+            className="h-10 w-full rounded-lg border bg-card px-3 text-sm"
+            value=""
+            aria-label="Start from a town or contact"
+            onChange={(event) => {
+              const choice = pickable.find((item) => item.key === event.target.value);
+              if (!choice) return;
+              setError("");
+              setShowPick(false);
+              setText(choice.label);
+              run(async () => { await plan(choice.start); });
+            }}
+          >
+            <option value="">Choose a starting place…</option>
+            <optgroup label="Towns on this route">
+              {pickable.filter((item) => item.kind === "town").map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+            </optgroup>
+            <optgroup label="Contacts on this route">
+              {pickable.filter((item) => item.kind === "contact").map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+            </optgroup>
+          </select>
+        </label>
+      ) : null}
       {order ? (
         <>
           {byDrive ? <p className="mt-3 text-xs text-muted-foreground">Ordered by drive time.</p> : null}
