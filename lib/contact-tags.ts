@@ -1,6 +1,6 @@
 import { normalizeState } from "@/lib/constants";
 
-export const CONTACT_TAGS = ["Not Jewish", "Probably doesn't exist", "Deceased"] as const;
+export const CONTACT_TAGS = ["Not Jewish", "Probably doesn't exist", "Deceased", "Moved"] as const;
 
 export type ContactTag = (typeof CONTACT_TAGS)[number];
 
@@ -58,6 +58,7 @@ export function canonicalTag(value: string): ContactTag | null {
   const compact = folded.replace(/ /g, "");
   if (folded === "not jewish" || folded === "non jewish" || compact === "notjewish" || compact === "nonjewish") return "Not Jewish";
   if (folded === "deceased" || folded === "dead" || folded === "passed away" || compact === "deceased") return "Deceased";
+  if (folded === "moved" || folded === "moved away" || folded === "moved out of state" || folded === "moved to another state") return "Moved";
   if (isProbablyDoesntExist(folded)) return "Probably doesn't exist";
   return null;
 }
@@ -169,7 +170,7 @@ export function taggedAlongRoute<T extends { id: string; name: string; city: str
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Contacts tagged Not Jewish / Probably doesn't exist (off the main list). */
+/** Contacts tagged Not Jewish / Probably doesn't exist / Deceased / Moved (off the main list). */
 export function countRemovedTagged(
   households: { state: string; tags: string[]; deletedAt?: string | null; deletedByShliachAt?: string | null }[],
   stateFilter?: string,

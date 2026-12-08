@@ -1,6 +1,6 @@
 {
   "name": "cora",
-  "version": "1.9.41",
+  "version": "1.9.42",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack -p 43123",

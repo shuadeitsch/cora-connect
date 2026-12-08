@@ -1,4 +1,5 @@
-import { hiddenReason, hiddenSummary, planRouteSave, skipHiddenStops } from "../lib/route-hidden";
+import { hiddenReason, hiddenSummary, isRemovedReason, planRouteSave, skipHiddenStops } from "../lib/route-hidden";
+import { isTaggedContact, matchesTagFilter, showInContactList } from "../lib/contact-tags";
 
 function assert(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
@@ -15,6 +16,8 @@ const houses = [
   { id: "g", tags: ["Summer home"] },
   { id: "h", tags: [], deletedByShliachAt: "2026-12-01T00:00:00Z" },
   { id: "i", tags: ["Deceased", "Summer home"] },
+  { id: "j", tags: ["Moved"] },
+  { id: "k", tags: ["moved to another state", "Summer home"] },
 ];
 assert(hiddenReason(houses[0], { now }) === null, "plain contact stays");
 assert(hiddenReason(houses[1], { now }) === "deceased", "deceased");
@@ -28,6 +31,13 @@ assert(hiddenReason(houses[6], { now, hideSummer: true }) === "summer", "summer 
 assert(hiddenReason(houses[7], { now }) === "deleted", "deleted by shliach");
 assert(hiddenReason(undefined, { now }) === "deleted", "contact not loaded = deleted");
 assert(hiddenReason(houses[8], { now, hideSummer: true }) === "deceased", "deceased beats summer");
+assert(hiddenReason(houses[9], { now }) === "moved", "moved is hidden");
+assert(hiddenReason(houses[10], { now }) === "moved", "moved spelled out is hidden, even with summer visible");
+assert(isRemovedReason("moved"), "moved is a removed reason");
+assert(isTaggedContact(["Moved"]) && !isTaggedContact(["Summer home"]), "moved counts as tagged");
+assert(matchesTagFilter(["moved"], "Moved"), "Moved filter matches");
+assert(!showInContactList(["Moved"], "", "main") && showInContactList(["Moved"], "", "tagged"), "moved off main list, in Tagged");
+assert(hiddenSummary([{ reason: "moved" }, { reason: "deceased" }]) === "1 deceased, 1 moved", "summary lists moved");
 
 const stops = ["a", "b", "c", "x", "f", "g"].map((householdId, position) => ({ householdId, position }));
 assert(skipHiddenStops(stops, houses, { now }).map((s) => s.householdId).join() === "a,g", "skips tagged, missing (deleted) and deferred");

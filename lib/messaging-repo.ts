@@ -198,7 +198,7 @@ export async function sendCampaignMessage(
     const house = db.households.find((item) => item.id === input.householdId);
     if (house && isTaggedContact(house.tags ?? [])) {
       await log("skipped", "Removed contact");
-      return { ok: false, error: "This contact was removed (Not Jewish, Deceased or Probably doesn't exist)." };
+      return { ok: false, error: "This contact was removed (Not Jewish, Deceased, Moved or Probably doesn't exist)." };
     }
     if (family === "sms" && person && !input.allowLandline && !canReceiveTexts(lineTypeOf(person, input.to))) {
       await log("skipped", "Landline or home phone");

@@ -64,7 +64,7 @@ export function MessageCampaignWizard({
   const summerSetting = summerSettingFor(data.projectSummerSettings, project, state);
   const [excludeSummer, setExcludeSummer] = useState(summerSetting ? !summerSetting.includeSummer : false);
   const [skipIds, setSkipIds] = useState<Set<string>>(new Set());
-  // Never message removed contacts (Not Jewish, Probably doesn't exist, Deceased); summer homes follow the project setting.
+  // Never message removed contacts (Not Jewish, Probably doesn't exist, Deceased, Moved); summer homes follow the project setting.
   const summerCount = households.filter((house) => !isTaggedContact(house.tags ?? []) && isSummerHome(house.tags)).length;
   const audience = useMemo(
     () => households.filter((house) => !isTaggedContact(house.tags ?? []) && !isDeferred(house) && !(excludeSummer && isSummerHome(house.tags))),

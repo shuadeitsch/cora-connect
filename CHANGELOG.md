@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.42
+_Updated Dec 8, 2026, 11:50 AM (New York time)._
+- **New contact tag: Moved.** For people who have moved away (for example, they told us in a text reply). It works like Not Jewish, Probably doesn't exist and Deceased: a contact tagged Moved comes off the main list, off routes, maps, miles and Maps links, and out of the Message sheet and the visit counts. They still show up under Tagged contacts and the Tag filter, and the route notice lists them as "moved". Typing "Moved", "moved away" or "moved to another state" in a tag field or an import file all become Moved.
+- The existing tags behave exactly as before.
+- No database change.
+
 ## 1.9.41
 _Updated Dec 7, 2026, 12:59 PM (New York time)._
 - **Admin tool to re-order saved routes by real drive time.** New server endpoint /api/admin/reoptimize-routes uses Google's Routes API (the server's Google key) to work out a drive-time order for each route. It keeps each route's first and last stop and re-orders only the stops in between. It also returns the drive time before and after, and only suggests a new order when it is actually quicker. Routes with more than 25 stops in between are split into pieces that fit Google's limit. Routes with fewer than 3 stops are skipped.

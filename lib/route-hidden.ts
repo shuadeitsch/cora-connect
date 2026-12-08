@@ -5,7 +5,7 @@ import { deferredUntilLabel, isDeferred } from "@/lib/defer-state";
  * Why a contact is kept off a route's list, map, miles, Maps links and Start route. The stop stays in the
  * database (except the one-time cleanup of deleted/tagged people) so nothing is lost if the reason goes away.
  */
-export type HiddenReason = "deleted" | "deceased" | "not_jewish" | "doesnt_exist" | "deferred" | "summer";
+export type HiddenReason = "deleted" | "deceased" | "not_jewish" | "doesnt_exist" | "moved" | "deferred" | "summer";
 
 export interface HiddenStop {
   householdId: string;
@@ -26,10 +26,11 @@ const TAG_REASON: Record<ContactTag, HiddenReason> = {
   Deceased: "deceased",
   "Not Jewish": "not_jewish",
   "Probably doesn't exist": "doesnt_exist",
+  Moved: "moved",
 };
 
 /** Order the reasons are reported in when a contact has several. */
-const PRIORITY: HiddenReason[] = ["deleted", "deceased", "not_jewish", "doesnt_exist", "deferred", "summer"];
+const PRIORITY: HiddenReason[] = ["deleted", "deceased", "not_jewish", "doesnt_exist", "moved", "deferred", "summer"];
 
 /**
  * The reason this contact must not appear on a route, or null. A contact the app can't load at all
@@ -55,7 +56,7 @@ export function hiddenReason(
 
 /** Deleted or tagged: gone for good (as opposed to deferred / summer, which come back by themselves or by a button). */
 export function isRemovedReason(reason: HiddenReason): boolean {
-  return reason === "deleted" || reason === "deceased" || reason === "not_jewish" || reason === "doesnt_exist";
+  return reason === "deleted" || reason === "deceased" || reason === "not_jewish" || reason === "doesnt_exist" || reason === "moved";
 }
 
 const LABEL: Record<HiddenReason, [string, string]> = {
@@ -63,6 +64,7 @@ const LABEL: Record<HiddenReason, [string, string]> = {
   deceased: ["deceased", "deceased"],
   not_jewish: ["not Jewish", "not Jewish"],
   doesnt_exist: ["probably doesn't exist", "probably don't exist"],
+  moved: ["moved", "moved"],
   deferred: ["deferred for Chanukah", "deferred for Chanukah"],
   summer: ["summer home", "summer homes"],
 };
